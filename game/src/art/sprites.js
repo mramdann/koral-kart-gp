@@ -1,6 +1,7 @@
 // Island scenery painted once at boot with canvas strokes: palms, reef coral, parasols, fans, huts,
 // the lighthouse, boats and small beach life. Light always falls from the upper left.
 import { seededRandom } from '../random.js';
+import { washPicture } from './palettes.js';
 import { makeCanvas } from './textures.js';
 
 const TAU = Math.PI * 2;
@@ -652,7 +653,114 @@ function balloon(colors) {
   });
 }
 
-export function createSprites() {
+/** Paint a soft round glow at (x, y). */
+function glowSpot(context, x, y, reach, color, strength = 1) {
+  const glow = context.createRadialGradient(x, y, 0, x, y, reach);
+  glow.addColorStop(0, `rgba(${color},${strength})`);
+  glow.addColorStop(0.35, `rgba(${color},${strength * 0.4})`);
+  glow.addColorStop(1, `rgba(${color},0)`);
+  context.fillStyle = glow;
+  context.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+}
+
+/** A bamboo torch with a live flame, for Pulau Bara's roadside. */
+function torch() {
+  return sprite(180, 420, (context) => {
+    context.fillStyle = sideLight(context, 80, 100, '#b98046', '#7a4a2a', '#3a2020');
+    context.fillRect(82, 150, 16, 266);
+    for (const y of [210, 280, 350]) shape(context, '#e0a860', [[80, y], [100, y], [100, y + 6], [80, y + 6]]);
+    glowSpot(context, 90, 96, 88, '255,120,30', 0.85);
+    shape(context, '#2a1a26', [[60, 128], [120, 128], [106, 160], [74, 160]]);
+    for (const [color, wide, tall] of [['#ff4a1c', 34, 92], ['#ff9a22', 25, 70], ['#ffe26a', 15, 46], ['#fffbe0', 7, 24]]) {
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(90 - wide, 128);
+      context.bezierCurveTo(90 - wide * 1.3, 128 - tall * 0.5, 90 - wide * 0.1, 128 - tall * 0.6, 94, 128 - tall);
+      context.bezierCurveTo(90 + wide * 0.5, 128 - tall * 0.55, 90 + wide * 1.3, 128 - tall * 0.45, 90 + wide, 128);
+      context.fill();
+    }
+  });
+}
+
+/** A pole with a big paper lantern and a small one under it, for Pulau Lampion's festival. */
+function lanternPost(paper, rib, light) {
+  return sprite(220, 420, (context) => {
+    context.fillStyle = sideLight(context, 40, 54, '#c98a5a', '#7c4636', '#3a2038');
+    context.fillRect(40, 30, 14, 386);
+    context.fillRect(34, 34, 116, 10);
+    glowSpot(context, 130, 116, 88, light, 0.95);
+    for (const [cy, rx, ry] of [[112, 46, 54], [208, 24, 28]]) {
+      context.fillStyle = '#3a1c34';
+      context.fillRect(129, cy - ry - 20, 3, 22);
+      const skin = context.createRadialGradient(130, cy + ry * 0.2, 2, 130, cy, rx * 1.2);
+      skin.addColorStop(0, '#fffbe2');
+      skin.addColorStop(0.45, paper);
+      skin.addColorStop(1, rib);
+      context.fillStyle = skin;
+      context.beginPath();
+      context.ellipse(130, cy, rx, ry, 0, 0, TAU);
+      context.fill();
+      context.strokeStyle = rib;
+      context.lineWidth = 2.5;
+      for (const share of [0.33, 0.7]) {
+        context.beginPath();
+        context.ellipse(130, cy, rx * share, ry, 0, 0, TAU);
+        context.stroke();
+      }
+      context.fillStyle = '#3a1c34';
+      context.fillRect(130 - rx * 0.45, cy - ry - 4, rx * 0.9, 9);
+      context.fillRect(130 - rx * 0.45, cy + ry - 5, rx * 0.9, 9);
+    }
+  });
+}
+
+/** The board that gives the short cut away: its name and a fat arrow, pointing left or right. */
+function cutSign(name, right) {
+  return sprite(420, 400, (context) => {
+    for (const x of [96, 308]) {
+      context.fillStyle = sideLight(context, x, x + 18, '#c98a4c', '#8c5830', '#53301c');
+      context.fillRect(x, 190, 18, 206);
+    }
+    context.save();
+    if (!right) {
+      context.translate(420, 0);
+      context.scale(-1, 1);
+    }
+    const outline = [[18, 40], [300, 40], [300, 4], [412, 124], [300, 244], [300, 208], [18, 208]];
+    shape(context, '#0b2038', outline);
+    const inset = [[32, 54], [314, 54], [314, 38], [394, 124], [314, 210], [314, 194], [32, 194]];
+    const board = context.createLinearGradient(0, 40, 0, 210);
+    board.addColorStop(0, '#fff07a');
+    board.addColorStop(1, '#ffa51f');
+    shape(context, board, inset);
+    context.restore();
+    context.textAlign = 'center';
+    context.fillStyle = '#0b2038';
+    const middle = right ? 182 : 238;
+    context.font = 'italic 900 50px "Arial Black", Impact, sans-serif';
+    context.fillText('SHORT CUT', middle, 118, 280);
+    context.font = '900 40px "Arial Black", Impact, sans-serif';
+    context.fillStyle = '#d0262f';
+    context.fillText(name.toUpperCase(), middle, 170, 270);
+  });
+}
+
+/** Things that give their own light, so no wash dims them. */
+function createGlowingSprites(cutName) {
+  return {
+    lamp: [torch(), lanternPost('#ff6a4a', '#c3203c', '255,110,70'), lanternPost('#ffc04a', '#e07a12', '255,190,80'), lanternPost('#ff8ad0', '#b03aa8', '255,120,210')],
+    sign: [cutSign(cutName, false), cutSign(cutName, true)],
+  };
+}
+
+/** Every picture the scenery uses, washed in the island's light. */
+export function createSprites(wash, cutName) {
+  const sprites = paintSprites();
+  for (const { levels } of Object.values(sprites).flat()) for (const level of levels) washPicture(level, wash);
+  return { ...sprites, ...createGlowingSprites(cutName) };
+}
+
+function paintSprites() {
   return {
     palm: [palm(11, 74), palm(23, -86), palm(37, 26)],
     coral: [

@@ -1,13 +1,19 @@
 // Races without a browser: runs the game's own rules at full speed in Node and reports lap times,
 // finishing gaps and what happened, so tuning changes can be checked in seconds.
-//   node tools/simulate.ts [races] [--map]
+//   node tools/simulate.ts [races] [--island 0|1|2] [--map] [--trace]
+// Without --island every island is raced.
+import { ISLANDS } from '../game/src/track/islands.js';
 import { createCourse } from '../game/src/track/course.js';
 import { planScenery } from '../game/src/track/scenery.js';
 import { createRace } from '../game/src/race/race.js';
 import { LAPS } from '../game/src/config.js';
 
 const races = Number(process.argv[2]) || 6;
-const course = createCourse();
+const picked = process.argv.indexOf('--island');
+let failed = 0;
+for (const plan of picked < 0 ? ISLANDS : [ISLANDS[Number(process.argv[picked + 1])]!]) {
+console.log(`== ${plan.name}`);
+const course = createCourse(plan);
 planScenery(course);
 
 if (process.argv.includes('--map')) {
@@ -19,7 +25,6 @@ if (process.argv.includes('--map')) {
 }
 
 const idle = { throttle: 0, brake: 0, steer: 0, drift: false, useItem: false };
-let failed = 0;
 for (let seed = 1; seed <= races; seed += 1) {
   const race = createRace(course, { seed, racer: seed % 6, difficulty: 1 });
   race.autopilot = true;
@@ -43,5 +48,6 @@ for (let seed = 1; seed <= races; seed += 1) {
   console.log(`seed ${seed}: ${times.join(', ')} | best lap ${race.bestLap.toFixed(1)} | ${((performance.now() - started) / ticks * 1000).toFixed(0)} us/tick`);
   console.log(`   ${Object.entries(counts).map(([type, count]) => `${type} ${count}`).join(', ')}`);
 }
-console.log(failed === 0 ? `ok: ${races} races finished` : `FAILED: ${failed} races never finished`);
+}
+console.log(failed === 0 ? `ok: ${races} races an island finished` : `FAILED: ${failed} races never finished`);
 process.exitCode = failed === 0 ? 0 : 1;

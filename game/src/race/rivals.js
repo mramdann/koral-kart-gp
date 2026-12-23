@@ -1,5 +1,5 @@
 // The rivals' heads: follow the racing line in their own lane, slide through the tight corners, brake
-// only when they must, take Coral Cut when a boost makes it pay, and spend items at the right moment.
+// only when they must, take the short cut when a boost makes it pay, and spend items at the right moment.
 import { DRIFT, DRIVE } from '../config.js';
 import { clamp, wrapAngle } from '../random.js';
 import { driftLevel, turnRateFor } from './kart.js';
@@ -81,7 +81,7 @@ export function steerPilot(kart, race, dt, input) {
   const { pilot, place } = kart;
   const ahead = 5.5 + Math.abs(kart.speed) * 0.42;
 
-  // Coral Cut: only with a starfish in hand, and only for the bold.
+  // The short cut: only with a starfish in hand, and only for the bold.
   const toCut = course.shortcut.from - place.s;
   if (toCut > 4 && toCut < 8) pilot.trail = kart.item === 'starfish' && kart.charges > 1 && kart.racer.boldness > 0.5;
   if (pilot.trail && place.s > course.shortcut.to - 4) pilot.trail = false;

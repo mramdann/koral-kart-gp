@@ -1,7 +1,6 @@
 // The circuit as the rules see it: an evenly sampled centre line with height, curvature and a racing
 // line, what surface lies under any point, and where on the lap a kart is. No drawing in here.
 import { clamp, lerp, smoothstep } from '../random.js';
-import { CIRCUIT_POINTS, COAST_POINTS, CRATE_ROWS, MEADOW_POINTS, PAD_PLACES, SHORTCUT_POINTS, ZONES } from './island-map.js';
 
 const SPACING = 2;
 const BRIDGE_HEIGHT = 3.6;
@@ -84,11 +83,12 @@ function solveRacingLine(samples) {
   return line;
 }
 
-export function createCourse() {
-  const { points, gap, total } = evenlySpaced(sampleCurve(CIRCUIT_POINTS, true, 24), SPACING, true);
+/** The rules' view of one island, from its plan in track/pulau-*.js. */
+export function createCourse(plan) {
+  const { points, gap, total } = evenlySpaced(sampleCurve(plan.circuit, true, 24), SPACING, true);
   const count = points.length;
-  const coast = sampleCurve(COAST_POINTS, true, 12);
-  const meadow = sampleCurve(MEADOW_POINTS, true, 10);
+  const coast = sampleCurve(plan.coast, true, 12);
+  const meadow = sampleCurve(plan.meadow, true, 10);
 
   const samples = points.map(([x, y], i) => {
     const [px, py] = points[(i - 1 + count) % count];
@@ -186,15 +186,19 @@ export function createCourse() {
     };
   }
 
-  // Coral Cut, and the stretch of lap it stands in for.
-  const cut = evenlySpaced(sampleCurve(SHORTCUT_POINTS, false, 12), 1.5, false);
-  const cutEntry = project(...SHORTCUT_POINTS[0], -1, {});
-  const cutExit = project(...SHORTCUT_POINTS.at(-1), -1, {});
-  const shortcut = { points: cut.points, length: cut.total, half: 3.1, from: cutEntry.s, to: cutExit.s };
+  // The short cut, and the stretch of lap it stands in for.
+  const cut = evenlySpaced(sampleCurve(plan.shortcut.points, false, 12), 1.5, false);
+  const cutEntry = project(...plan.shortcut.points[0], -1, {});
+  const cutExit = project(...plan.shortcut.points.at(-1), -1, {});
+  const shortcut = { name: plan.shortcut.name, points: cut.points, length: cut.total, half: 3.1, from: cutEntry.s, to: cutExit.s };
 
-  /** How far through Coral Cut a point is (0 to 1), or -1 when it is not on the trail. */
+  const cutX = cut.points.map(([x]) => x);
+  const cutY = cut.points.map(([, y]) => y);
+  const cutBox = [Math.min(...cutX) - 5, Math.max(...cutX) + 5, Math.min(...cutY) - 5, Math.max(...cutY) + 5];
+
+  /** How far through the short cut a point is (0 to 1), or -1 when it is not on the trail. */
   function shortcutProgress(x, y) {
-    if (x < 90 || x > 150 || y < 2 || y > 36) return -1;
+    if (x < cutBox[0] || x > cutBox[1] || y < cutBox[2] || y > cutBox[3]) return -1;
     let best = -1;
     let bestDistance = (shortcut.half + 0.8) ** 2;
     for (let i = 0; i < cut.points.length; i += 1) {
@@ -231,8 +235,8 @@ export function createCourse() {
   }
 
   const zoneAt = (s) => {
-    let name = ZONES[0].name;
-    for (const zone of ZONES) if (s / total >= zone.from) name = zone.name;
+    let name = plan.zones[0].name;
+    for (const zone of plan.zones) if (s / total >= zone.from) name = zone.name;
     return name;
   };
 
@@ -244,19 +248,19 @@ export function createCourse() {
     grid.push({ ...spot, s, lateral: place % 2 === 0 ? -3.1 : 3.1 });
   }
 
-  const pads = PAD_PLACES.map(({ at, side }) => ({ ...pointAt(at * total, side), s: at * total, lateral: side, half: 1.7, length: 5.6 }));
+  const pads = plan.pads.map(({ at, side }) => ({ ...pointAt(at * total, side), s: at * total, lateral: side, half: 1.7, length: 5.6 }));
   const beyondPad = shortcutPoint(0.6);
   const shortcutPad = { ...shortcutPoint(0.52), half: 1.5, length: 4.6 };
   shortcutPad.heading = Math.atan2(beyondPad.y - shortcutPad.y, beyondPad.x - shortcutPad.x);
   pads.push(shortcutPad);
-  const crates = CRATE_ROWS.flatMap(({ at, sides }, row) => sides.map((side) => ({ row, ...pointAt(at * total, side) })));
-  crates.push({ row: CRATE_ROWS.length, ...shortcutPoint(0.3), heading: Math.PI });
+  const crates = plan.crates.flatMap(({ at, sides }, row) => sides.map((side) => ({ row, ...pointAt(at * total, side) })));
+  crates.push({ row: plan.crates.length, ...shortcutPoint(0.3), heading: shortcutPad.heading });
 
   /** Solid scenery karts bounce off: { x, y, radius }. The scenery planner adds to it. */
   const solids = [];
 
   return {
-    samples, count, gap, length: total, coast, meadow, shortcut, grid, pads, crates, solids,
+    plan, samples, count, gap, length: total, coast, meadow, shortcut, grid, pads, crates, solids,
     bridge: { from: bridgeFrom, to: bridgeTo },
     nearestIndex, project, pointAt, shortcutProgress, shortcutPoint, surfaceAt, outOfBounds, zoneAt,
   };

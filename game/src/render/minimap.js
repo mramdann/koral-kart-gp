@@ -1,11 +1,11 @@
-// The corner map: the real island outline with its road, bridge, Coral Cut and crates, painted once,
+// The corner map: the real island outline with its road, bridge, short cut and crates, painted once,
 // and a coloured marker for every kart, moved each frame.
 import { INK } from '../config.js';
 import { makeCanvas } from '../art/textures.js';
 
 const DETAIL = 3;
 
-export function createMinimap(course) {
+export function createMinimap(course, palette) {
   const width = 268;
   const height = 196;
   const zoom = Math.min((width - 22) / 340, (height - 20) / 226);
@@ -24,21 +24,21 @@ export function createMinimap(course) {
     context.beginPath();
     context.roundRect(0, 0, width, height, 18);
     context.clip();
-    context.fillStyle = 'rgba(12,120,170,0.9)';
+    context.fillStyle = palette.map.sea;
     context.fillRect(0, 0, width, height);
     context.lineJoin = 'round';
     trace(context, course.coast, true);
-    context.strokeStyle = 'rgba(120,240,236,0.8)';
+    context.strokeStyle = palette.map.shore;
     context.lineWidth = 7;
     context.stroke();
-    context.fillStyle = '#f7dda2';
+    context.fillStyle = palette.map.sand;
     context.fill();
     trace(context, course.meadow, true);
-    context.fillStyle = '#5fbd48';
+    context.fillStyle = palette.map.meadow;
     context.fill();
     trace(context, course.shortcut.points, false);
-    context.strokeStyle = '#fff2cf';
-    context.lineWidth = 2.6;
+    context.strokeStyle = '#ffe14a';
+    context.lineWidth = 3.4;
     context.setLineDash([4, 3]);
     context.stroke();
     context.setLineDash([]);
@@ -96,12 +96,12 @@ export function createMinimap(course) {
       context.closePath();
       context.fillStyle = kart.racer.body;
       context.strokeStyle = INK;
-      context.lineWidth = 2.6;
+      context.lineWidth = 3.4;
       context.stroke();
       context.fill();
       context.restore();
     }
   }
 
-  return { draw, width, height };
+  return { draw, width, height, base };
 }

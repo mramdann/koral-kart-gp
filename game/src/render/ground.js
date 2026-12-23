@@ -1,5 +1,5 @@
 // The island's flat layers, back to front: turquoise sea with moving light and surf, beach, meadow,
-// Coral Cut, then the road with its kerbs, lines, start grid, boost pads and tyre marks.
+// the short cut, then the road with its kerbs, lines, start grid, boost pads and tyre marks.
 import { clamp } from '../random.js';
 import { layGroundTexture } from '../art/textures.js';
 
@@ -29,14 +29,14 @@ function outwardNormals(ring) {
   });
 }
 
-export function createGround(course, textures) {
+export function createGround(course, textures, palette) {
   const { samples, count, coast, meadow } = course;
   const coastNormals = outwardNormals(coast);
   const meadowNormals = outwardNormals(meadow);
   const shelves = [
-    { ring: offsetRing(coast, coastNormals, 30, 2), color: 'rgba(38,206,214,0.38)' },
-    { ring: offsetRing(coast, coastNormals, 18, 1.4), color: 'rgba(70,226,218,0.48)' },
-    { ring: offsetRing(coast, coastNormals, 9, 0.8), color: 'rgba(140,244,226,0.58)' },
+    { ring: offsetRing(coast, coastNormals, 30, 2), color: palette.shelves[0] },
+    { ring: offsetRing(coast, coastNormals, 18, 1.4), color: palette.shelves[1] },
+    { ring: offsetRing(coast, coastNormals, 9, 0.8), color: palette.shelves[2] },
   ];
   const wetSand = offsetRing(coast, coastNormals, 1.2, 0.35);
   const drySand = offsetRing(coast, coastNormals, -2.4, 0.5);
@@ -84,22 +84,22 @@ export function createGround(course, textures) {
   function drawSea(context, camera, time) {
     const { width, height, horizon } = camera;
     const sea = context.createLinearGradient(0, horizon, 0, height);
-    sea.addColorStop(0, '#5cc8e4');
-    sea.addColorStop(0.035, '#1fa3cf');
-    sea.addColorStop(0.16, '#0c9dc6');
-    sea.addColorStop(0.5, '#0fb3c9');
-    sea.addColorStop(1, '#16c6cc');
+    sea.addColorStop(0, palette.sea[0]);
+    sea.addColorStop(0.035, palette.sea[1]);
+    sea.addColorStop(0.16, palette.sea[2]);
+    sea.addColorStop(0.5, palette.sea[3]);
+    sea.addColorStop(1, palette.sea[4]);
     context.fillStyle = sea;
     context.fillRect(0, Math.floor(horizon), width, height - Math.floor(horizon));
     for (const shelf of shelves) ring(context, camera, shelf.ring, shelf.color);
-    layGroundTexture(context, camera, textures.caustic, { alpha: 0.42, reach: 130, shiftX: time * 0.55, shiftY: Math.sin(time * 0.4) * 1.2, stretch: 1 });
-    if (!camera.sparing) layGroundTexture(context, camera, textures.caustic, { alpha: 0.26, reach: 170, shiftX: -time * 0.8, shiftY: time * 0.35, stretch: 2.3 });
+    layGroundTexture(context, camera, textures.caustic, { alpha: 0.42 * palette.caustic, reach: 130, shiftX: time * 0.55, shiftY: Math.sin(time * 0.4) * 1.2, stretch: 1 });
+    if (!camera.sparing) layGroundTexture(context, camera, textures.caustic, { alpha: 0.26 * palette.caustic, reach: 170, shiftX: -time * 0.8, shiftY: time * 0.35, stretch: 2.3 });
     drawGlints(context, camera, time);
   }
 
   /** Sparkles on open water that wink on and off with the swell. */
   function drawGlints(context, camera, time) {
-    context.fillStyle = '#ffffff';
+    context.fillStyle = palette.glint;
     const cell = 7;
     const baseX = Math.round((camera.x + camera.cosYaw * 60) / cell);
     const baseY = Math.round((camera.y + camera.sinYaw * 60) / cell);
@@ -122,31 +122,31 @@ export function createGround(course, textures) {
   function drawSurf(context, camera, time) {
     const swell = Math.sin(time * 0.75);
     const outer = 5.6 + swell * 1.1;
-    ring(context, camera, offsetRing(coast, coastNormals, outer, 0.5, time), 'rgba(255,255,255,0.62)');
-    ring(context, camera, offsetRing(coast, coastNormals, outer - 0.75, 0.5, time + 0.35), 'rgba(152,244,230,0.92)');
+    ring(context, camera, offsetRing(coast, coastNormals, outer, 0.5, time), palette.surf[0]);
+    ring(context, camera, offsetRing(coast, coastNormals, outer - 0.75, 0.5, time + 0.35), palette.surf[1]);
     const inner = 2.5 + swell * 0.9;
-    ring(context, camera, offsetRing(coast, coastNormals, inner, 0.55, time * 1.2 + 2), 'rgba(255,255,255,0.95)');
-    ring(context, camera, offsetRing(coast, coastNormals, inner - 1.05, 0.6, time * 1.2 + 2.5), 'rgba(196,240,222,0.95)');
+    ring(context, camera, offsetRing(coast, coastNormals, inner, 0.55, time * 1.2 + 2), palette.surf[2]);
+    ring(context, camera, offsetRing(coast, coastNormals, inner - 1.05, 0.6, time * 1.2 + 2.5), palette.surf[3]);
   }
 
   function drawLand(context, camera) {
-    ring(context, camera, wetSand, '#cfa566');
-    ring(context, camera, drySand, fade(context, camera, '#f9e6bd', ['#f7dfa9', '#f0ca82']));
+    ring(context, camera, wetSand, palette.wetSand);
+    ring(context, camera, drySand, fade(context, camera, palette.sand[0], palette.sand.slice(1)));
     context.save();
     context.clip();
-    layGroundTexture(context, camera, textures.sand, { alpha: 0.85, reach: 95 });
+    layGroundTexture(context, camera, textures.sand, { alpha: 0.85 * palette.grain, reach: 95 });
     context.restore();
-    ring(context, camera, meadowRim, '#c8bd63');
-    ring(context, camera, inMeadow, fade(context, camera, '#8fd06a', ['#6cc447', '#45a934']));
+    ring(context, camera, meadowRim, palette.rim);
+    ring(context, camera, inMeadow, fade(context, camera, palette.meadow[0], palette.meadow.slice(1)));
     context.save();
     context.clip();
-    layGroundTexture(context, camera, textures.grass, { alpha: 0.95, reach: 85 });
-    if (!camera.sparing) layGroundTexture(context, camera, textures.grass, { alpha: 0.3, reach: 200, stretch: 6 });
+    layGroundTexture(context, camera, textures.grass, { alpha: 0.95 * palette.grain, reach: 85 });
+    if (!camera.sparing) layGroundTexture(context, camera, textures.grass, { alpha: 0.3 * palette.grain, reach: 200, stretch: 6 });
     context.restore();
   }
 
   function drawShortcut(context, camera) {
-    for (const [half, color] of [[3.9, 'rgba(190,150,84,0.75)'], [3.1, '#efcf92']]) {
+    for (const [half, color] of [[3.9, palette.trail[0]], [3.1, palette.trail[1]]]) {
       context.beginPath();
       for (let i = 0; i < cut.length - 1; i += 1) {
         const [ax, ay] = cut[i];
@@ -168,15 +168,15 @@ export function createGround(course, textures) {
   });
 
   function drawRoad(context, camera) {
-    strip(context, camera, 'rgba(150,112,60,0.35)', (p) => [-p.half - 2.6, p.half + 2.6]);
+    strip(context, camera, palette.verge, (p) => [-p.half - 2.6, p.half + 2.6]);
     const kerb = (p) => [-p.half - 1.15, p.half + 1.15];
     const odd = (i) => Math.floor(i / 2) % 2 === 0;
-    strip(context, camera, '#fff9ee', kerb);
-    strip(context, camera, '#ff4b3e', kerb, (i) => bends[i] && odd(i));
-    strip(context, camera, '#12b5c4', kerb, (i) => !bends[i] && odd(i));
+    strip(context, camera, palette.kerb[0], kerb);
+    strip(context, camera, palette.kerb[1], kerb, (i) => bends[i] && odd(i));
+    strip(context, camera, palette.kerb[2], kerb, (i) => !bends[i] && odd(i));
     strip(context, camera, 'rgba(20,24,52,0.4)', (p) => [-p.half - 0.16, p.half + 0.16]);
     traceStrip(context, camera, (p) => [-p.half, p.half]);
-    context.fillStyle = fade(context, camera, '#a3a7b4', ['#7d8292', '#5d6274']);
+    context.fillStyle = fade(context, camera, palette.road[0], palette.road.slice(1));
     context.fill();
     context.save();
     context.clip();
@@ -188,7 +188,7 @@ export function createGround(course, textures) {
     strip(context, camera, 'rgba(18,18,40,0.15)', (p) => [p.line + 0.45, p.line + 1.25]);
     strip(context, camera, 'rgba(255,255,255,0.92)', (p) => [-p.half + 0.32, -p.half + 0.62]);
     strip(context, camera, 'rgba(255,255,255,0.92)', (p) => [p.half - 0.62, p.half - 0.32]);
-    strip(context, camera, 'rgba(255,226,120,0.85)', () => [-0.14, 0.14], (i) => i % 5 < 2 && i > 3);
+    strip(context, camera, palette.centre, () => [-0.14, 0.14], (i) => i % 5 < 2 && i > 3);
   }
 
   /** The chequered line and six numbered boxes behind it. */

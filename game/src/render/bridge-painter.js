@@ -1,13 +1,16 @@
-// Driftwood Bridge: a humped plank deck on piles over the lagoon, with painted edges so the drop is
+// The island's bridge: a humped plank deck on piles over the lagoon, with painted edges so the drop is
 // easy to read, rope rails, pennants and lanterns. Drawn piece by piece so karts sort against it.
+import { washColor } from '../art/palettes.js';
 
 const PLANKS = ['#d59a58', '#c4874a', '#e0a866', '#bd7f42', '#cf9250', '#b47539'];
 const PENNANTS = ['#ff4a3a', '#ffd23c', '#12b8c0', '#ffffff', '#9a4bf5'];
 const PLANKS_PER_PIECE = 3;
 const EDGE = 0.55;
 
-export function createBridgePainter(course, textures) {
+export function createBridgePainter(course, textures, palette) {
   const { samples, count } = course;
+  const planks = PLANKS.map((color) => washColor(color, palette.wash));
+  const tint = (color) => washColor(color, palette.wash);
   const pieces = [];
   for (let i = course.bridge.from; i < course.bridge.to; i += 1) {
     const a = samples[i];
@@ -79,14 +82,14 @@ export function createBridgePainter(course, textures) {
     for (const side of [-1, 1]) {
       const l0 = side * (a.half + EDGE);
       const l1 = side * (b.half + EDGE);
-      quad(context, camera, side < 0 ? '#6e4224' : '#8c5830', spot(a, l0, 0), spot(b, l1, 0), spot(b, l1, -0.6), spot(a, l0, -0.6));
+      quad(context, camera, tint(side < 0 ? '#6e4224' : '#8c5830'), spot(a, l0, 0), spot(b, l1, 0), spot(b, l1, -0.6), spot(a, l0, -0.6));
       quad(context, camera, 'rgba(255,220,160,0.35)', spot(a, l0, 0), spot(b, l1, 0), spot(b, l1, -0.12), spot(a, l0, -0.12));
     }
-    quad(context, camera, '#4a2c18', spot(a, -a.half - EDGE, 0), spot(a, a.half + EDGE, 0), spot(b, b.half + EDGE, 0), spot(b, -b.half - EDGE, 0));
+    quad(context, camera, tint('#4a2c18'), spot(a, -a.half - EDGE, 0), spot(a, a.half + EDGE, 0), spot(b, b.half + EDGE, 0), spot(b, -b.half - EDGE, 0));
     for (let i = 0; i < PLANKS_PER_PIECE; i += 1) {
       const from = i / PLANKS_PER_PIECE + 0.02;
       const to = (i + 1) / PLANKS_PER_PIECE - 0.03;
-      const tone = PLANKS[(index * 7 + i * 5) % PLANKS.length];
+      const tone = planks[(index * 7 + i * 5) % planks.length];
       const h = a.half;
       quad(context, camera, tone, between(a, b, from, -h, 0), between(a, b, from, h, 0), between(a, b, to, h, 0), between(a, b, to, -h, 0));
       if (depth < 34) {
@@ -112,7 +115,7 @@ export function createBridgePainter(course, textures) {
     const { depth } = camera.spot;
     const metre = camera.scaleAt(depth);
     const sag = 0.05 * Math.sin(index * 1.7);
-    quad(context, camera, '#c98a3c', spot(a, l0, 0.5), spot(b, l1, 0.5 + sag), spot(b, l1, 0.6 + sag), spot(a, l0, 0.6));
+    quad(context, camera, tint('#c98a3c'), spot(a, l0, 0.5), spot(b, l1, 0.5 + sag), spot(b, l1, 0.6 + sag), spot(a, l0, 0.6));
     quad(context, camera, '#fff3d8', spot(a, l0, 0.94), spot(b, l1, 0.94), spot(b, l1, 1.1), spot(a, l0, 1.1));
     quad(context, camera, '#d9a55c', spot(a, l0, 0.94), spot(b, l1, 0.94), spot(b, l1, 0.99), spot(a, l0, 0.99));
     const [px, py] = [camera.spot.x, camera.spot.y];

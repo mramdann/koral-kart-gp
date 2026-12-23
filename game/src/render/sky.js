@@ -1,13 +1,13 @@
-// Everything beyond the reef: the warm sky, the sun and its glow, banks of cumulus, blue islands on
+// Everything beyond the reef: the island's own sky, the sun and its glow, banks of cumulus, blue islands on
 // the horizon and hot-air balloons, painted once as a panorama and turned with the camera.
 import { seededRandom, wrapAngle } from '../random.js';
+import { washPicture } from '../art/palettes.js';
 import { makeCanvas } from '../art/textures.js';
 
 const PANORAMA_WIDTH = 4096;
 const PANORAMA_HEIGHT = 460;
-/** The compass bearing of the sun; the light in the kart shading comes from the same side. */
+/** Where the light that shades karts and throws shadows comes from. */
 export const SUN_BEARING = -2.25;
-export const SUN_HEIGHT = 0.36;
 
 function paintCloud(context, random, x, base, width, height) {
   const puffs = [];
@@ -89,7 +89,53 @@ function paintIsland(context, random, x, width, height, haze) {
   context.fill();
 }
 
-export function createSky(sprites) {
+/** Pulau Bara's smoking cone, lava running down its flanks. */
+function paintVolcano(context, random, x) {
+  const base = PANORAMA_HEIGHT;
+  const [wide, tall] = [330, 236];
+  const smoke = [[0, 0, 26], [16, -26, 34], [44, -52, 42], [84, -74, 48], [132, -92, 52], [188, -102, 50], [240, -108, 40]];
+  for (const [color, scale] of [['rgba(70,30,74,0.9)', 1.12], ['rgba(140,60,90,0.9)', 0.92], ['rgba(255,140,96,0.55)', 0.6]]) {
+    context.fillStyle = color;
+    for (const [dx, dy, radius] of smoke) {
+      context.beginPath();
+      context.arc(x + dx, base - tall - 14 + dy, radius * scale, 0, 7);
+      context.fill();
+    }
+  }
+  const side = (t) => tall * (1 - t) ** 1.75;
+  context.fillStyle = '#4a1f52';
+  context.beginPath();
+  for (let i = -20; i <= 20; i += 1) context.lineTo(x + Math.sign(i) * (22 + (Math.abs(i) / 20) * wide), base - side(Math.abs(i) / 20) + (random() - 0.5) * 5);
+  context.fill();
+  context.fillStyle = 'rgba(255,120,80,0.35)';
+  context.beginPath();
+  context.moveTo(x + 6, base - tall);
+  for (let i = 0; i <= 20; i += 1) context.lineTo(x + 22 + (i / 20) * wide, base - side(i / 20));
+  context.lineTo(x + wide * 0.35, base);
+  context.fill();
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  for (const [lean, reach, width] of [[-0.34, 0.72, 9], [0.1, 0.9, 12], [0.5, 0.6, 8]]) {
+    for (const [color, scale] of [['rgba(255,70,20,0.45)', 2.4], ['#ff5a1c', 1], ['#ffe06a', 0.42]]) {
+      context.strokeStyle = color;
+      context.lineWidth = width * scale;
+      context.beginPath();
+      for (let i = 0; i <= 12; i += 1) {
+        const t = (i / 12) * reach;
+        context.lineTo(x + lean * wide * t * 0.9 + Math.sin(i * 1.9 + lean * 9) * 6, base - tall + 2 + (tall - side(t * Math.max(0.35, Math.abs(lean)) * 1.1)) + t * tall * 0.42);
+      }
+      context.stroke();
+    }
+  }
+  const mouth = context.createRadialGradient(x, base - tall, 0, x, base - tall, 74);
+  mouth.addColorStop(0, 'rgba(255,240,150,1)');
+  mouth.addColorStop(0.25, 'rgba(255,140,40,0.85)');
+  mouth.addColorStop(1, 'rgba(255,90,30,0)');
+  context.fillStyle = mouth;
+  context.fillRect(x - 80, base - tall - 80, 160, 160);
+}
+
+export function createSky(sprites, palette) {
   const panorama = makeCanvas(PANORAMA_WIDTH, PANORAMA_HEIGHT);
   const context = panorama.getContext('2d');
   const random = seededRandom(314);
@@ -99,34 +145,78 @@ export function createSky(sprites) {
     const x = (((-bearing / (Math.PI * 2)) % 1) + 1) % 1 * PANORAMA_WIDTH;
     for (const wrap of [-PANORAMA_WIDTH, 0, PANORAMA_WIDTH]) if (Math.abs(x + wrap - PANORAMA_WIDTH / 2) < PANORAMA_WIDTH) paintIsland(context, seededRandom(Math.round(bearing * 100)), x + wrap, width, height, haze);
   }
-  const balloons = [[0.24, 0.24, 0, 1], [-0.3, 0.3, 1, 0.75], [1.05, 0.26, 2, 0.9], [2.95, 0.25, 0, 1], [-2.72, 0.3, 2, 0.7], [1.75, 0.3, 1, 0.8], [-1.35, 0.24, 0, 0.8]];
+  washPicture(panorama, palette.skyWash);
+  if (palette.volcano) paintVolcano(context, seededRandom(6), (((-0.02 / (Math.PI * 2)) % 1) + 1) % 1 * PANORAMA_WIDTH - 60);
+  const stars = Array.from({ length: palette.stars ? 420 : 0 }, () => [random() * Math.PI * 2 - Math.PI, 0.06 + random() * 0.9, 0.6 + random() * 1.5, random() * 6.28]);
+  const lanterns = Array.from({ length: palette.skyLanterns ? 90 : 0 }, () => [random() * Math.PI * 2 - Math.PI, 0.07 + random() ** 1.4 * 0.5, 0.35 + random() * 0.9, random() * 6.28]);
+  const balloons = palette.skyLanterns ? [] : [[0.24, 0.24, 0, 1], [-0.3, 0.3, 1, 0.75], [1.05, 0.26, 2, 0.9], [2.95, 0.25, 0, 1], [-2.72, 0.3, 2, 0.7], [1.75, 0.3, 1, 0.8], [-1.35, 0.24, 0, 0.8]];
 
   function drawSun(target, camera) {
-    const turn = wrapAngle(SUN_BEARING - camera.yaw);
+    const turn = wrapAngle(palette.sun.bearing - camera.yaw);
     if (Math.abs(turn) > 1.25) return;
     const x = camera.centreX - Math.tan(turn) * camera.focal;
-    const y = camera.horizon - SUN_HEIGHT * camera.focal;
+    const y = camera.horizon - palette.sun.height * camera.focal;
     const reach = camera.height * 0.85;
     const glow = target.createRadialGradient(x, y, 0, x, y, reach);
-    glow.addColorStop(0, 'rgba(255,255,236,1)');
-    glow.addColorStop(0.05, 'rgba(255,250,214,0.98)');
-    glow.addColorStop(0.09, 'rgba(255,238,170,0.6)');
-    glow.addColorStop(0.35, 'rgba(255,220,150,0.24)');
-    glow.addColorStop(1, 'rgba(255,214,150,0)');
+    glow.addColorStop(0, `rgba(${palette.sun.core},1)`);
+    glow.addColorStop(0.05, `rgba(${palette.sun.core},0.98)`);
+    glow.addColorStop(0.09, `rgba(${palette.sun.glow},0.6)`);
+    glow.addColorStop(0.35, `rgba(${palette.sun.glow},${palette.sun.strength})`);
+    glow.addColorStop(1, `rgba(${palette.sun.glow},0)`);
     target.fillStyle = glow;
     target.fillRect(0, 0, camera.width, camera.height);
+    if (palette.sun.disc === 0) return;
+    target.fillStyle = `rgb(${palette.sun.core})`;
+    target.beginPath();
+    target.arc(x, y, palette.sun.disc * camera.focal, 0, 7);
+    target.fill();
+  }
+
+  function drawStars(target, camera, time) {
+    target.fillStyle = '#ffffff';
+    for (const [bearing, height, size, phase] of stars) {
+      const turn = wrapAngle(bearing - camera.yaw);
+      if (Math.abs(turn) > 1.1) continue;
+      target.globalAlpha = 0.55 + 0.45 * Math.sin(time * 1.7 + phase);
+      target.fillRect(camera.centreX - Math.tan(turn) * camera.focal, camera.horizon - height * camera.focal, size * 1.6, size * 1.6);
+    }
+    target.globalAlpha = 1;
+  }
+
+  /** Paper lanterns let go into the night, rising slowly over the festival. */
+  function drawSkyLanterns(target, camera, time) {
+    for (const [bearing, height, size, phase] of lanterns) {
+      const turn = wrapAngle(bearing + Math.sin(time * 0.05 + phase) * 0.03 - camera.yaw);
+      if (Math.abs(turn) > 1.1) continue;
+      const tall = camera.focal * 0.034 * size;
+      const x = camera.centreX - Math.tan(turn) * camera.focal;
+      const y = camera.horizon - (height + Math.sin(time * 0.2 + phase) * 0.008) * camera.focal;
+      const glow = target.createRadialGradient(x, y, 0, x, y, tall * 1.7);
+      glow.addColorStop(0, 'rgba(255,190,90,0.7)');
+      glow.addColorStop(1, 'rgba(255,130,50,0)');
+      target.fillStyle = glow;
+      target.fillRect(x - tall * 1.7, y - tall * 1.7, tall * 3.4, tall * 3.4);
+      const paper = target.createLinearGradient(0, y - tall / 2, 0, y + tall / 2);
+      paper.addColorStop(0, '#ff8a3a');
+      paper.addColorStop(1, '#fff3b0');
+      target.fillStyle = paper;
+      target.beginPath();
+      target.roundRect(x - tall * 0.34, y - tall / 2, tall * 0.68, tall, tall * 0.2);
+      target.fill();
+    }
   }
 
   function draw(target, camera, time) {
     const { width, horizon, focal, yaw } = camera;
     const top = Math.max(1, Math.ceil(horizon) + 1);
     const air = target.createLinearGradient(0, horizon - focal * 0.75, 0, horizon);
-    air.addColorStop(0, '#1583dd');
-    air.addColorStop(0.45, '#46b4f2');
-    air.addColorStop(0.78, '#9fe0f8');
-    air.addColorStop(1, '#ffeecb');
+    air.addColorStop(0, palette.air[0]);
+    air.addColorStop(0.45, palette.air[1]);
+    air.addColorStop(0.78, palette.air[2]);
+    air.addColorStop(1, palette.air[3]);
     target.fillStyle = air;
     target.fillRect(0, 0, width, top);
+    drawStars(target, camera, time);
     drawSun(target, camera);
     // The panorama covers the full circle; draw the slice in view, twice when it wraps.
     const scale = (focal * Math.PI * 2) / PANORAMA_WIDTH;
@@ -134,6 +224,7 @@ export function createSky(sprites) {
     let left = camera.centreX - ((((-yaw / (Math.PI * 2)) % 1) + 1) % 1) * span;
     while (left > 0) left -= span;
     for (; left < width; left += span) target.drawImage(panorama, left, horizon - PANORAMA_HEIGHT * scale + 1, span, PANORAMA_HEIGHT * scale);
+    drawSkyLanterns(target, camera, time);
     for (const [bearing, height, variant, size] of balloons) {
       const turn = wrapAngle(bearing + Math.sin(time * 0.03 + bearing) * 0.02 - yaw);
       if (Math.abs(turn) > 1.1) continue;

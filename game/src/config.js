@@ -2,7 +2,6 @@
 // second, times seconds; the simulation runs in fixed steps so a seed always gives the same race.
 
 export const TITLE = 'KORAL KART GP';
-export const CIRCUIT = 'Pulau Karang Circuit';
 export const STEP = 1 / 60;
 export const LAPS = 3;
 

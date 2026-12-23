@@ -4,11 +4,13 @@
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/mramdann/koral-kart-gp/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/mramdann/koral-kart-gp/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-A three-lap kart race round a coral island: you against five rivals, with drifting and mini-turbos, five
-items, boost pads, a plank bridge over the lagoon and a short cut. Every picture and sound is made in
-code on one canvas, with no library and no network request.
+A kart cup over three islands: Pulau Karang at noon, volcanic Pulau Bara at sunset and lantern-lit Pulau
+Lampion by night. Three laps each, you against five rivals, with drifting and mini-turbos, five items that
+grow stronger the further back you are, boost pads, a plank bridge and a signposted short cut on every
+island. Win points in each race and take the Koral Cup. Every picture and sound is made in code on one
+canvas, with no library and no network request.
 
-![The starting grid](screenshots/1-start.jpg)
+![Drifting through Crater Chicane on Pulau Bara](screenshots/1-play.jpg)
 
 ## Run it
 
@@ -16,7 +18,8 @@ code on one canvas, with no library and no network request.
 node serve.ts
 ```
 
-Then open http://localhost:8080 in a desktop browser. W or Up to go, A and D to steer, Space to drift,
+Then open http://localhost:8080 in a desktop browser. Pick the cup or a single island with Tab or the mouse.
+W or Up to go, A and D to steer, Space to drift,
 E to use an item, S to brake, P to pause, M to mute. With the mouse, hold left to drive toward the
 pointer, hold right to drift, and turn the wheel to use an item.
 

@@ -8,7 +8,7 @@ const HELD = {
 const PRESSED = {
   KeyE: 'item', ControlLeft: 'item', ControlRight: 'item', KeyX: 'item', Enter: 'confirm', NumpadEnter: 'confirm',
   KeyP: 'pause', Escape: 'pause', KeyM: 'mute', KeyR: 'restart', KeyT: 'title',
-  ArrowLeft: 'previous', KeyA: 'previous', ArrowRight: 'next', KeyD: 'next', ArrowUp: 'harder', KeyW: 'harder', ArrowDown: 'easier', KeyS: 'easier',
+  ArrowLeft: 'previous', KeyA: 'previous', ArrowRight: 'next', KeyD: 'next', ArrowUp: 'harder', KeyW: 'harder', ArrowDown: 'easier', KeyS: 'easier', Tab: 'nextEvent',
 };
 
 export function createInput(canvas) {

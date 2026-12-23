@@ -9,11 +9,12 @@ import { card, clockText, displayText, drawLogo, label, PLACE_COLORS, suffixOf }
 
 const ITEM_KEYS = Object.keys(ITEM_INFO);
 
-export function createHud(course) {
-  const minimap = createMinimap(course);
+export function createHud(course, palette) {
+  const minimap = createMinimap(course, palette);
   const messages = [];
   let zoneName = '';
   let zoneAge = 9;
+  let wasOnTrail = false;
 
   /** Show a line of big type for a moment. The newest takes the stage. */
   function say(text, fill = '#ffffff', life = 1.5) {
@@ -37,6 +38,9 @@ export function createHud(course) {
   function step(dt, race) {
     for (const message of messages) message.age += dt;
     if (messages.length > 0 && messages[0].age > messages[0].life) messages.length = 0;
+    const { onTrail } = race.player;
+    if (onTrail && !wasOnTrail) say(`${course.shortcut.name.toUpperCase()}: SHORT CUT!`, ['#ffffff', '#ffe14a'], 1.5);
+    wasOnTrail = onTrail;
     const zone = course.zoneAt(race.player.place.s);
     zoneAge += dt;
     if (zone !== zoneName) {
@@ -52,7 +56,8 @@ export function createHud(course) {
     displayText(context, String(clamp(player.lap, 1, LAPS)), 98, 80, 66, { fill: ['#ffffff', SUNNY], outline: 10 });
     displayText(context, `/${LAPS}`, 154, 80, 46, { fill: '#ffffff', outline: 8 });
     label(context, clockText(player.finished ? player.finishTime : Math.max(0, race.clock)), 42, 126, 31, { weight: 800 });
-    label(context, 'TIME', 238, 124, 15, { fill: '#9fe9f4', weight: 800, align: 'right' });
+    if (race.cup) label(context, `RACE ${race.cup.round + 1}/${race.cup.rounds}`, 242, 124, 16, { fill: SUNNY, weight: 900, align: 'right' });
+    else label(context, 'TIME', 238, 124, 15, { fill: '#9fe9f4', weight: 800, align: 'right' });
   }
 
   function drawStandings(context, race) {
@@ -161,10 +166,33 @@ export function createHud(course) {
     context.globalAlpha = go ? clamp((1 - beat) * 3.4, 0, 1) : 1;
     if (go) displayText(context, 'GO!', width / 2, height * 0.43, size, { align: 'center', outline: size * 0.17, fill: ['#f0ffd8', '#2fdc5c'] });
     else {
-      label(context, 'GET READY', width - 156, 206, 27, { align: 'center', weight: 900 });
-      displayText(context, String(4 - lit), width - 162, 340, size, { align: 'center', outline: size * 0.16, fill: ['#fff3a6', '#ff7a2a'] });
+      label(context, 'GET READY', width - 148, 214, 27, { align: 'center', weight: 900 });
+      displayText(context, String(4 - lit), width - 154, 346, size, { align: 'center', outline: size * 0.16, fill: ['#fff3a6', '#ff7a2a'] });
     }
     context.globalAlpha = 1;
+  }
+
+  /** On the grid: what can come out of a crate. */
+  function drawItemCard(context) {
+    card(context, 22, 386, 196, 118, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
+    label(context, '5 CRATE ITEMS', 120, 407, 15, { align: 'center', weight: 900, fill: SUNNY });
+    ITEM_KEYS.forEach((item, i) => {
+      const x = i < 3 ? 56 + i * 64 : 88 + (i - 3) * 64;
+      const y = i < 3 ? 435 : 479;
+      context.fillStyle = '#fff3d6';
+      context.beginPath();
+      context.arc(x, y, 21, 0, 7);
+      context.fill();
+      drawItemIcon(context, item, x, y, 36);
+    });
+  }
+
+  /** Which island this is, and which race of the cup. */
+  function drawEventCard(context, race, centre) {
+    const { plan } = race.course;
+    card(context, centre - 126, 146, 252, 32, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
+    const event = race.cup ? `RACE ${race.cup.round + 1}/${race.cup.rounds}` : 'SINGLE RACE';
+    label(context, `${event}  ·  ${plan.name.toUpperCase()}`, centre, 168, 17, { align: 'center', weight: 900, maxWidth: 236 });
   }
 
   function drawControls(context, centre, height) {
@@ -192,7 +220,9 @@ export function createHud(course) {
     drawPlace(context, race, height);
     minimap.draw(context, race, width - minimap.width - 22, height - minimap.height - 22, time);
     if (race.clock < 0) {
-      drawLogo(context, width - 138, 120, 33);
+      drawLogo(context, width - 138, 108, 33);
+      drawEventCard(context, race, width - 148);
+      drawItemCard(context);
       drawControls(context, centre - 8, height);
     } else {
       drawItemSlot(context, race, centre, time);
@@ -203,5 +233,5 @@ export function createHud(course) {
     drawCountdown(context, race, width, height);
   }
 
-  return { draw, react, step, say, reset: () => { messages.length = 0; zoneAge = 9; zoneName = course.zoneAt(0); } };
+  return { draw, react, step, say, reset: () => { messages.length = 0; zoneAge = 9; wasOnTrail = false; zoneName = course.zoneAt(0); } };
 }

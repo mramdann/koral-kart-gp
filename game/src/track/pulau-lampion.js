@@ -1,0 +1,67 @@
+// Race three, Pulau Lampion by night: a festival of paper lanterns, glowing surf, a blind loop with a
+// short cut through its middle, and Moonlight Bridge. Same units as Pulau Karang.
+
+export const PULAU_LAMPION = {
+  id: 'lampion',
+  name: 'Pulau Lampion',
+  mood: 'Night',
+  circuit: [
+    [-20, -92], [30, -92], [84, -92], [128, -78], [148, -42], [128, -10], [90, -6], [52, -28], [20, -20],
+    [11, 8], [36, 30], [78, 30], [120, 34], [144, 58], [126, 86], [84, 88], [40, 81], [0, 73], [-32, 48],
+    [-31, 14], [-45, -16], [-76, -28], [-103, -8], [-101, 30], [-117, 61], [-143, 50], [-150, 10],
+    [-146, -40], [-128, -76], [-98, -91], [-66, -92],
+  ],
+  coast: [
+    [-70, -116], [-10, -118], [50, -118], [104, -115], [148, -98], [171, -46], [156, -4], [150, 20],
+    [168, 52], [160, 90], [134, 110], [90, 113], [62, 106], [51, 80], [36, 58], [12, 48], [-10, 47],
+    [-17, 58], [-26, 80], [-44, 96], [-80, 100], [-120, 96], [-160, 80], [-172, 40], [-172, -10],
+    [-168, -52], [-150, -92], [-116, -112],
+  ],
+  meadow: [
+    [-94, -76], [-60, -80], [10, -80], [80, -80], [116, -68], [134, -42], [118, -23], [92, -20], [56, -42],
+    [14, -35], [-3, -18], [-4, 12], [22, 43], [40, 45], [78, 44], [112, 48], [128, 60], [118, 73],
+    [84, 75], [58, 71], [46, 54], [14, 40], [-8, 38], [-18, 36], [-17, 12], [-34, -27], [-74, -42],
+    [-117, -16], [-115, 28], [-124, 46], [-133, 40], [-137, 8], [-133, -38], [-116, -66],
+  ],
+  shortcut: { name: 'Lantern Alley', points: [[61, -24], [54, -12], [48, 2], [46, 16], [54, 30]] },
+  zones: [
+    { from: 0, name: 'Festival Straight' },
+    { from: 0.12, name: 'Moonrise Bend' },
+    { from: 0.255, name: 'Firefly Loop' },
+    { from: 0.41, name: 'Drum Corner' },
+    { from: 0.505, name: 'Moonlight Bridge' },
+    { from: 0.6, name: 'Whisper Esses' },
+    { from: 0.735, name: 'Paper Dragon' },
+    { from: 0.94, name: 'Festival Straight' },
+  ],
+  pads: [
+    { at: 0.06, side: -3.4 }, { at: 0.215, side: 3 }, { at: 0.375, side: 2.8 }, { at: 0.545, side: 0 },
+    { at: 0.86, side: 3 }, { at: 0.965, side: 2.8 },
+  ],
+  crates: [
+    { at: 0.0145, sides: [-4.4, -1.5, 1.5, 4.4] },
+    { at: 0.155, sides: [-4.2, -1.4, 1.4, 4.2] },
+    { at: 0.295, sides: [-4, -1.4, 1.4, 4] },
+    { at: 0.4, sides: [-4, -1.4, 1.4, 4] },
+    { at: 0.525, sides: [-3.2, 0, 3.2] },
+    { at: 0.65, sides: [-4.2, -1.4, 1.4, 4.2] },
+    { at: 0.83, sides: [-4.2, -1.4, 1.4, 4.2] },
+  ],
+  landmarks: [
+    { kind: 'lighthouse', x: 104, y: 62, size: 21, solid: 3 },
+    { kind: 'hut', x: 60, y: -62, size: 6.5, solid: 3.4 },
+    { kind: 'hut', x: -40, y: -62, size: 6.5, solid: 3.4 },
+    { kind: 'hut', x: 34, y: 4, size: 6, solid: 3 },
+    { kind: 'hut', x: -66, y: 0, size: 6.5, solid: 3.4 },
+    { kind: 'coral', x: 62, y: -9, size: 4.6, variant: 2, solid: 2.2 },
+    { kind: 'coral', x: 45.5, y: -10, size: 4.8, variant: 0, solid: 2.2 },
+    { kind: 'coral', x: 56, y: 5, size: 4.8, variant: 0, solid: 2.2 },
+    { kind: 'coral', x: 40, y: 17, size: 4.6, variant: 2, solid: 2 },
+    { kind: 'coral', x: 54, y: 17, size: 4.6, variant: 1, solid: 2 },
+  ],
+  crowds: [[0.1, 0.2, 5, 4.6], [0.4, 0.47, 4.4, 5], [0.48, 0.505, 3.6, 4.2], [0.75, 0.83, 4.6, 5]],
+  beaches: [[0.09, 0.2], [0.8, 0.92]],
+  chevrons: [[0.15, 0.2, 2.6], [0.425, 0.47, 2.6], [0.765, 0.82, 2.6]],
+  adverts: [[0.075, 0.12, 2.6]],
+  lamps: { variants: [1, 2, 3], step: 9 },
+};

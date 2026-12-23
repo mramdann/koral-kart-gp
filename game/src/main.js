@@ -5,17 +5,14 @@
 // window.__shotReady when the picture is on screen. ?probe lets tools/playtest.ts read the race while it
 // plays with real key presses and clicks.
 import { STEP, TITLE } from './config.js';
-import { createCourse } from './track/course.js';
-import { planScenery } from './track/scenery.js';
+import { openStage } from './stage.js';
+import { createCup } from './race/cup.js';
 import { COUNTDOWN_TIME, createRace, INTRO_TIME } from './race/race.js';
 import { createCamera, createCameraman } from './render/camera.js';
-import { createScene } from './render/scene.js';
-import { createEffects } from './render/effects.js';
-import { createHud } from './render/hud.js';
 import { createMenus } from './render/menus.js';
 import { createSound } from './audio/sound.js';
 import { createInput } from './input.js';
-import { runScene, SCENES } from './shots.js';
+import { reachRound, runScene, SCENES } from './shots.js';
 
 /** Catch up at most this much in one frame; a longer stall (a hidden tab) is dropped. */
 const LONGEST_FRAME = 0.1;
@@ -27,15 +24,12 @@ const canvas = document.getElementById('game');
 const status = document.getElementById('status');
 const context = canvas.getContext('2d', { alpha: false });
 
-const course = createCourse();
-const scenery = planScenery(course);
-const effects = createEffects(course);
-const scene = createScene(course, scenery, effects);
 const camera = createCamera();
 const cameraman = createCameraman(camera);
-const hud = createHud(course);
 const menus = createMenus();
 
+/** The island on screen: { course, effects, scene, hud }. */
+let stage = null;
 let race = null;
 let detail = 1;
 
@@ -47,15 +41,17 @@ function resize() {
   camera.resize(canvas.width, canvas.height);
 }
 
-function newRace(options) {
-  race = createRace(course, options);
-  effects.clear();
-  scene.clearMarks();
-  hud.reset();
+function newRace(island, options) {
+  stage = openStage(island);
+  race = createRace(stage.course, options);
+  stage.effects.clear();
+  stage.scene.clearMarks();
+  stage.hud.reset();
 }
 
 /** One fixed step of everything that moves. `sound` is null while a scene is being staged. */
 function advance(input, sound) {
+  const { effects, scene, hud } = stage;
   const events = race.step(input);
   for (const event of events) {
     effects.react(event);
@@ -65,6 +61,7 @@ function advance(input, sound) {
   }
   for (const kart of race.karts) effects.trail(kart, race.clock, scene.addTyreMark);
   if (race.player.finished && race.player.rank === 1 && race.sinceFinish < 14) effects.shower(race.player);
+  if (race.cup !== null && race.player.finished) race.cup.score(race.ranking);
   effects.step(STEP);
   hud.step(STEP, race);
 }
@@ -79,17 +76,18 @@ function withLayout(paint) {
 }
 
 function paintRace(time, muted) {
-  scene.draw(context, camera, race, time);
+  stage.scene.draw(context, camera, race, time);
   withLayout((width, height) => {
     if (race.player.finished) menus.drawResults(context, race, width, height);
-    else hud.draw(context, race, width, height, time);
+    else stage.hud.draw(context, race, width, height, time);
     menus.drawCorner(context, width, muted, true);
   });
 }
 
 function playShot(name) {
-  const { seed, racer, playerGrid } = SCENES[name] ?? SCENES[1];
-  newRace({ seed: Number(params.get('seed') ?? seed), racer, playerGrid });
+  const scene = SCENES[name] ?? SCENES[1];
+  const { cup, options } = reachRound(scene, params);
+  newRace(scene.round, { ...options, cup });
   const idle = { throttle: 0, brake: 0, steer: 0, drift: false, useItem: false };
   runScene(name, race, () => {
     advance(idle, null);
@@ -98,7 +96,7 @@ function playShot(name) {
   paintRace(race.clock + 10, false);
   requestAnimationFrame(() => {
     paintRace(race.clock + 10, false);
-    window.__shotState = { clock: race.clock, rank: race.player.rank, lap: race.player.lap, at: race.player.place.s / course.length };
+    window.__shotState = { clock: race.clock, rank: race.player.rank, lap: race.player.lap, at: race.player.place.s / race.course.length };
     window.__shotReady = true;
   });
 }
@@ -106,7 +104,9 @@ function playShot(name) {
 function playGame() {
   const input = createInput(canvas);
   const sound = createSound();
-  const choice = { racer: 0, difficulty: 1 };
+  /** `event` is 0 for the cup, or 1 to 3 for a single race on that island. */
+  const choice = { racer: 0, difficulty: 1, event: 0 };
+  let cup = null;
   const fixedSeed = Number.parseInt(params.get('seed') ?? '', 10);
   const freshSeed = () => (Number.isInteger(fixedSeed) ? fixedSeed : Math.floor(Math.random() * 1e9));
   let screen = 'title';
@@ -120,20 +120,44 @@ function playGame() {
 
   function showTitle() {
     screen = 'title';
-    newRace({ seed: 5, racer: choice.racer, difficulty: choice.difficulty });
-    announce(`${TITLE}. Choose a racer with left and right, then press Enter to start.`);
+    showGrid();
+    announce(`${TITLE}. Choose a racer with left and right and an event with Tab, then press Enter to start.`);
+  }
+
+  /** The title's backdrop: the chosen island with the field on its grid. */
+  function showGrid() {
+    newRace(Math.max(0, choice.event - 1), { seed: 5, racer: choice.racer, difficulty: choice.difficulty });
+  }
+
+  function startEvent() {
+    cup = choice.event === 0 ? createCup() : null;
+    startRace();
   }
 
   function startRace() {
     screen = 'race';
     owed = 0;
-    newRace({ seed: freshSeed(), racer: choice.racer, difficulty: choice.difficulty });
-    announce('On the grid. Three lights, then go.');
+    newRace(cup === null ? choice.event - 1 : cup.round, { seed: freshSeed(), racer: choice.racer, difficulty: choice.difficulty, cup });
+    announce(`${race.course.plan.name}. On the grid. Three lights, then go.`);
+  }
+
+  /** After the flag: the cup's next island, a new cup, or the same island again. */
+  function raceOn() {
+    if (cup !== null && !cup.isOver()) {
+      cup.nextRound();
+      startRace();
+    } else startEvent();
   }
 
   function chooseRacer(index) {
     choice.racer = (index + 6) % 6;
-    newRace({ seed: 5, racer: choice.racer, difficulty: choice.difficulty });
+    showGrid();
+  }
+
+  function chooseEvent(index) {
+    choice.event = index % 4;
+    showGrid();
+    announce(choice.event === 0 ? 'Koral Cup, three races.' : `${race.course.plan.name}, one race.`);
   }
 
   /** What each press does depends on the screen; a click becomes the button under it. */
@@ -148,7 +172,9 @@ function playGame() {
     }
     if (kind === 'mute') sound.toggleMute();
     else if (screen === 'title') {
-      if (kind === 'confirm' || kind === 'start') startRace();
+      if (kind === 'confirm' || kind === 'start') startEvent();
+      else if (kind === 'event') chooseEvent(value);
+      else if (kind === 'nextEvent') chooseEvent(choice.event + 1);
       else if (kind === 'racer') chooseRacer(value);
       else if (kind === 'previous') chooseRacer(choice.racer - 1);
       else if (kind === 'next') chooseRacer(choice.racer + 1);
@@ -159,10 +185,11 @@ function playGame() {
     else if (kind === 'pause' && !race.player.finished) {
       screen = screen === 'paused' ? 'race' : 'paused';
       announce(screen === 'paused' ? 'Paused.' : 'Racing.');
-    } else if (kind === 'restart' && (screen === 'paused' || race.player.finished)) startRace();
+    } else if (kind === 'restart' && race.player.finished) raceOn();
+    else if (kind === 'restart' && screen === 'paused') startRace();
     else if (kind === 'title' && (screen === 'paused' || race.player.finished)) showTitle();
     else if (kind === 'confirm' && screen === 'paused') screen = 'race';
-    else if (kind === 'confirm' && race.player.finished && race.sinceFinish > 1) startRace();
+    else if (kind === 'confirm' && race.player.finished && race.sinceFinish > 1) raceOn();
   }
 
   /** Too many slow frames in a row: paint more plainly, then with fewer pixels, rather than drop the pace. */
@@ -206,7 +233,7 @@ function playGame() {
 
     menus.begin();
     if (screen === 'title') {
-      scene.draw(context, camera, race, time);
+      stage.scene.draw(context, camera, race, time);
       withLayout((width, height) => {
         menus.drawTitle(context, width, height, choice, time);
         menus.drawCorner(context, width, sound.isMuted(), false);
@@ -222,7 +249,7 @@ function playGame() {
   });
   showTitle();
   requestAnimationFrame(frame);
-  if (params.has('probe')) window.__probe = () => ({ screen, race, course, frames, muted: sound.isMuted(), areas: menus.areas() });
+  if (params.has('probe')) window.__probe = () => ({ screen, race, course: race.course, event: choice.event, frames, muted: sound.isMuted(), areas: menus.areas() });
 }
 
 window.addEventListener('resize', resize);

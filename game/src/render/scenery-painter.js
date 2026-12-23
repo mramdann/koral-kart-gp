@@ -2,11 +2,12 @@
 // perspective, and the coral start arch with its lights.
 import { TITLE } from '../config.js';
 import { seededRandom } from '../random.js';
+import { washPicture } from '../art/palettes.js';
 import { makeCanvas } from '../art/textures.js';
 import { drawSprite, paintAdvert, paintChevrons, paintGrandstand } from '../art/sprites.js';
 import { SUN_BEARING } from './sky.js';
 
-const REACH = { palm: 300, lighthouse: 400, hut: 260, boat: 420, coral: 200, fans: 170, parasol: 200, surfboards: 170, bush: 130, tuft: 46, shell: 34 };
+const REACH = { palm: 300, lamp: 190, sign: 160, lighthouse: 400, hut: 260, boat: 420, coral: 200, fans: 170, parasol: 200, surfboards: 170, bush: 130, tuft: 46, shell: 34 };
 const SHADOW_X = -Math.cos(SUN_BEARING) * 0.72;
 const SHADOW_Y = -Math.sin(SUN_BEARING) * 0.72;
 
@@ -138,10 +139,11 @@ function silhouette(picture) {
   return canvas;
 }
 
-export function createSceneryPainter(course, scenery, sprites) {
-  const adverts = scenery.boardWords.map((word, index) => paintAdvert(word, index));
+export function createSceneryPainter(course, scenery, sprites, palette) {
+  const lit = (picture) => washPicture(picture, palette.wash);
+  const adverts = scenery.boardWords.map((word, index) => lit(paintAdvert(word, index)));
   const chevrons = paintChevrons(1);
-  const stands = [1, 2, 3].map((seed) => paintGrandstand(seed));
+  const stands = [1, 2, 3].map((seed) => lit(paintGrandstand(seed)));
   const startFace = paintArch(TITLE, 5);
   const finishFace = paintArch('FINISH', 6);
   const archBack = darkened(startFace);
@@ -151,7 +153,7 @@ export function createSceneryPainter(course, scenery, sprites) {
 
   /** Shadows go down first, flat on the ground, so nothing upright is ever stained by them. */
   function drawShadows(context, camera) {
-    context.globalAlpha = 0.34;
+    context.globalAlpha = palette.shadow;
     for (const prop of scenery.props) {
       if (prop.kind !== 'palm') continue;
       if (!camera.project(prop.x, prop.y, 0) || camera.spot.depth > 120 || camera.spot.depth < 3) continue;

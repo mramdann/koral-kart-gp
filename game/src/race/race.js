@@ -13,7 +13,7 @@ export const INTRO_TIME = 2.6;
 export const COUNTDOWN_TIME = 3;
 const START_WINDOW = [0.18, 0.75];
 
-export function createRace(course, { seed = 1, racer = 0, difficulty = 1, playerGrid = 4 } = {}) {
+export function createRace(course, { seed = 1, racer = 0, difficulty = 1, playerGrid = 4, cup = null } = {}) {
   const random = seededRandom(seed);
   const events = [];
   const emit = (type, kart, detail, other) => events.push({ type, kart, detail, other });
@@ -35,7 +35,7 @@ export function createRace(course, { seed = 1, racer = 0, difficulty = 1, player
   const player = karts[playerGrid];
 
   const race = {
-    course, random, items, karts, player, events,
+    course, random, items, karts, player, events, cup,
     phase: 'grid',
     /** Seconds since GO; negative while the lights count down. */
     clock: -(INTRO_TIME + COUNTDOWN_TIME),

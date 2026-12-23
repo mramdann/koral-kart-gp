@@ -7,17 +7,19 @@ import { createSky } from './sky.js';
 import { createGround } from './ground.js';
 import { createBridgePainter } from './bridge-painter.js';
 import { createSceneryPainter } from './scenery-painter.js';
+import { createLighting } from './lighting.js';
 import { createKartPainter } from './kart-painter.js';
 
 const HAZE_DEPTHS = [170, 95];
 
-export function createScene(course, scenery, effects) {
+export function createScene(course, scenery, effects, palette) {
   const textures = createTextures();
-  const sprites = createSprites();
-  const sky = createSky(sprites);
-  const ground = createGround(course, textures);
-  const bridge = createBridgePainter(course, textures);
-  const dresser = createSceneryPainter(course, scenery, sprites);
+  const sprites = createSprites(palette.wash, course.plan.shortcut.name);
+  const sky = createSky(sprites, palette);
+  const ground = createGround(course, textures, palette);
+  const bridge = createBridgePainter(course, textures, palette);
+  const dresser = createSceneryPainter(course, scenery, sprites, palette);
+  const lighting = createLighting(scenery, palette);
   const karts = createKartPainter();
   const upright = [];
   /** Flat things on the bridge deck this frame: where each sorts, and how far back it reaches. */
@@ -103,9 +105,9 @@ export function createScene(course, scenery, effects) {
   function drawHaze(context, camera) {
     const reach = camera.height * 0.075;
     const haze = context.createLinearGradient(0, camera.horizon - reach * 1.7, 0, camera.horizon + reach);
-    haze.addColorStop(0, 'rgba(214,240,250,0)');
-    haze.addColorStop(0.6, 'rgba(224,243,248,0.26)');
-    haze.addColorStop(1, 'rgba(214,240,250,0)');
+    haze.addColorStop(0, `rgba(${palette.haze},0)`);
+    haze.addColorStop(0.6, `rgba(${palette.haze},0.26)`);
+    haze.addColorStop(1, `rgba(${palette.haze},0)`);
     context.fillStyle = haze;
     context.fillRect(0, camera.horizon - reach * 1.7, camera.width, reach * 2.7);
   }
@@ -116,12 +118,12 @@ export function createScene(course, scenery, effects) {
       const paint = vignette.getContext('2d');
       const { width, height } = vignette;
       const shade = paint.createRadialGradient(width / 2, height * 0.48, height * 0.45, width / 2, height * 0.5, width * 0.68);
-      shade.addColorStop(0, 'rgba(24,10,60,0)');
-      shade.addColorStop(1, 'rgba(24,10,60,0.4)');
+      shade.addColorStop(0, `rgba(${palette.edge},0)`);
+      shade.addColorStop(1, `rgba(${palette.edge},0.4)`);
       paint.fillStyle = shade;
       paint.fillRect(0, 0, width, height);
       const warm = paint.createLinearGradient(0, 0, width * 0.7, height);
-      warm.addColorStop(0, 'rgba(255,226,150,0.16)');
+      warm.addColorStop(0, `rgba(${palette.warm},0.16)`);
       warm.addColorStop(0.5, 'rgba(255,200,130,0.03)');
       warm.addColorStop(1, 'rgba(255,190,120,0)');
       paint.fillStyle = warm;
@@ -160,6 +162,7 @@ export function createScene(course, scenery, effects) {
     ground.draw(context, camera, time);
     bridge.drawShade(context, camera);
     dresser.drawShadows(context, camera);
+    lighting.drawOnGround(context, camera, race, time);
     upright.length = 0;
     decals.length = 0;
     queueScenery(context, camera, time);
@@ -170,6 +173,7 @@ export function createScene(course, scenery, effects) {
     for (const depth of HAZE_DEPTHS) stand(depth, () => drawHaze(context, camera));
     upright.sort((a, b) => b.depth - a.depth);
     for (const { paint } of upright) paint();
+    lighting.drawMotes(context, camera, time);
     drawLens(context, camera);
     if (!race.player.finished) drawSpeedLines(context, camera, race.player, time);
   }

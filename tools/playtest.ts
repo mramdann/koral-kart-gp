@@ -10,7 +10,7 @@ const [WIDTH, HEIGHT] = [1280, 720];
 const out = option('out', '');
 const KEYS: Record<string, [string, number]> = {
   KeyW: ['w', 87], KeyA: ['a', 65], KeyD: ['d', 68], KeyS: ['s', 83], KeyE: ['e', 69], KeyP: ['p', 80], KeyM: ['m', 77], KeyR: ['r', 82],
-  Space: [' ', 32], Enter: ['Enter', 13], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38],
+  Space: [' ', 32], Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38],
 };
 
 interface Report { name: string; passed: number; failed: string[] }
@@ -26,7 +26,7 @@ const VIEW = `(() => {
   let bend = 0;
   for (let i = 0; i < 9; i += 1) bend = Math.max(bend, Math.abs(course.pointAt(p.place.s + 4 + i * 3).curve ?? 0));
   return { screen, frames, muted, error, bend, clock: race.clock, lap: p.lap, rank: p.rank, speed: p.speed, item: p.item, charges: p.charges, drift: p.drift,
-    charge: p.driftCharge, boost: p.boostTime, finished: p.finished, x: p.x, course: p.course, sinceFinish: race.sinceFinish, racer: p.racer.name, surface: p.surface, difficulty: race.difficulty };
+    charge: p.driftCharge, boost: p.boostTime, finished: p.finished, x: p.x, course: p.course, sinceFinish: race.sinceFinish, racer: p.racer.name, surface: p.surface, difficulty: race.difficulty, island: race.course.plan.id, round: race.cup ? race.cup.round : -1, points: race.cup ? race.cup.pointsOf(p.racer) : -1 };
 })()`;
 
 function player(tab: Tab, name: string) {
@@ -41,13 +41,18 @@ function player(tab: Tab, name: string) {
   };
   const mouse = (type: string, x: number, y: number, button = 'none', buttons = 0) => tab.send('Input.dispatchMouseEvent', { type, x, y, button, buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
   const view = () => tab.read(VIEW);
+  /** Wait until the game has painted twice more, so whatever was pressed has been dealt with. */
+  const settle = async () => {
+    const from = await tab.read('window.__probe().frames');
+    for (let i = 0; i < 100 && (await tab.read('window.__probe().frames')) < from + 2; i += 1) await pause(50);
+  };
   return {
     report, key, mouse, view,
     tap: async (code: string) => {
       await key(code, true);
       await pause(60);
       await key(code, false);
-      await pause(180);
+      await settle();
     },
     /** Click the button that does `action`, wherever the menu drew it. */
     click: async (action: string, value?: number) => {
@@ -59,7 +64,7 @@ function player(tab: Tab, name: string) {
       await mouse('mousePressed', x, y, 'left', 1);
       await pause(60);
       await mouse('mouseReleased', x, y, 'left');
-      await pause(220);
+      await settle();
     },
     check: (what: string, ok: boolean, seen: unknown = '') => {
       if (ok) report.passed += 1;
@@ -101,6 +106,12 @@ async function testMenus(open: Open): Promise<Report> {
   await hands.click('racer', 3);
   now = await hands.view();
   hands.check('a click picks a racer', now.racer === 'TOGO', now.racer);
+  await hands.click('event', 2);
+  hands.check('a click picks an island', (await hands.view()).island === 'bara', (await hands.view()).island);
+  await hands.tap('Tab');
+  hands.check('Tab moves to the next island', (await hands.view()).island === 'lampion', (await hands.view()).island);
+  await hands.picture('title-night');
+  await hands.click('event', 0);
   await hands.click('difficulty', 0);
   await hands.tap('KeyM');
   hands.check('M mutes', (await hands.view()).muted === true);
@@ -175,6 +186,7 @@ async function testKeys(open: Open): Promise<Report> {
   now = await hands.view();
   const pace = (now.frames - startFrames) / ((Date.now() - startTime) / 1000);
   hands.check('three laps by keyboard reach the flag', now.finished && now.lap === 4, now);
+  hands.check('the cup pays points for the place', now.round === 0 && now.points === [10, 7, 5, 3, 2, 1][now.rank - 1], [now.rank, now.points]);
   hands.check('drifts and mini-turbos happen', seen.drifts > 3 && seen.turbos > 0, seen);
   hands.check('items are picked up and used', seen.items > 0, seen);
   console.log(`keys: finished ${now.rank} of 6 in ${now.clock.toFixed(1)} s; ${JSON.stringify(seen)}; ${pace.toFixed(0)} frames a second`);
@@ -182,7 +194,7 @@ async function testKeys(open: Open): Promise<Report> {
   await hands.picture('results');
   await hands.tap('Enter');
   now = await hands.view();
-  hands.check('Enter races again', now.screen === 'race' && !now.finished && now.clock < 0, now);
+  hands.check('Enter goes on to the next island of the cup', now.screen === 'race' && now.island === 'bara' && now.round === 1 && now.clock < 0, now);
   return hands.done();
 }
 
