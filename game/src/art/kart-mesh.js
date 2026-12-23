@@ -240,6 +240,54 @@ function addTopper(mesh, racer, fine) {
       }
       tube(mesh, heart, [heart[0] + 0.04, heart[1] + side * 0.12, heart[2] + 0.2], 0.035, 0.03, 5, [255, 226, 74]);
     }
+  } else if (racer.hat === 'beacon') {
+    const lamp = [255, 232, 150];
+    tube(mesh, [0, 0, 0.36], [0, 0, 0.74], 0.2, 0.15, around, [232, 236, 244]);
+    tube(mesh, [0, 0, 0.58], [0, 0, 0.68], 0.185, 0.185, around, color);
+    tube(mesh, [0, 0, 0.74], [0, 0, 0.8], 0.22, 0.22, around, [40, 52, 78]);
+    ball(mesh, [0, 0, 0.88], [0.17, 0.17, 0.17], fine ? 8 : 5, around + 2, () => lamp, 0.8);
+    for (const side of [-1, 0, 1]) {
+      addFace(mesh, [[0.05, side * 0.22, 0.88], [0.55 + Math.abs(side) * 0.1, side * 0.52, 0.96], [-0.02, side * 0.52, 0.82], [-0.04, side * 0.2, 0.86]], [0, side * 0.2, 0.85], [255, 244, 180]);
+    }
+    ball(mesh, [0, 0, 1.05], [0.05, 0.05, 0.09], 4, 6, () => [255, 210, 90]);
+  } else if (racer.hat === 'lantern') {
+    tube(mesh, [0, 0, 0.36], [0, 0, 0.62], 0.035, 0.03, around, [58, 28, 52]);
+    ball(mesh, [0, 0, 0.78], [0.24, 0.24, 0.2], fine ? 8 : 5, around + 2, (latitude) => (Math.abs(latitude) < 42 ? color : shadeOf(color, -0.35)), 0.2);
+    tube(mesh, [0, 0, 0.97], [0, 0, 1.04], 0.05, 0.03, around, [255, 236, 180]);
+    tube(mesh, [0, 0, 0.58], [0, 0, 0.52], 0.035, 0.02, around, [232, 70, 80]);
+  } else if (racer.hat === 'horn') {
+    for (const side of [-1, 1]) {
+      tube(mesh, [0, side * 0.26, 0.36], [0.02, side * 0.44, 0.58], 0.075, 0.06, around, color);
+      tube(mesh, [0.02, side * 0.44, 0.58], [-0.06, side * 0.56, 0.86], 0.06, 0.02, around, shadeOf(color, 0.3));
+      ball(mesh, [-0.06, side * 0.56, 0.88], [0.055, 0.055, 0.055], 4, 6, () => [255, 224, 120]);
+    }
+  } else if (racer.hat === 'peak') {
+    const rock = [96, 110, 106];
+    const foot = [[0.24, -0.3, 0.32], [0.24, 0.3, 0.32], [-0.24, 0.3, 0.32], [-0.24, -0.3, 0.32]];
+    const peak = [-0.08, 0.02, 0.86];
+    for (let i = 0; i < 4; i += 1) addFace(mesh, [foot[i], foot[(i + 1) % 4], peak], [0, 0, 0.34], i === 0 ? color : rock, 0.15);
+    const snow = [[0.1, -0.14, 0.56], [0.1, 0.14, 0.56], [-0.14, 0.14, 0.56], [-0.14, -0.14, 0.56]];
+    for (let i = 0; i < 4; i += 1) addFace(mesh, [snow[i], snow[(i + 1) % 4], peak], [0, 0, 0.56], shadeOf(color, 0.35), 0.2);
+  } else if (racer.hat === 'wing') {
+    for (const side of [-1, 1]) {
+      const near = [0.12, side * 0.14, 0.4];
+      const tip = [-0.26, side * 0.7, 0.66];
+      const back = [-0.3, side * 0.56, 0.46];
+      const front = [0.14, side * 0.48, 0.44];
+      const inner = [0, side * 0.36, 0.76];
+      for (const lift of [0, -0.045]) {
+        addFace(mesh, [[near[0], near[1], near[2] + lift], [front[0], front[1], front[2] + lift], [tip[0], tip[1], tip[2] + lift], [inner[0], inner[1], inner[2] + lift], [back[0], back[1], back[2] + lift]], [0, side * 0.3, 0.32], lift === 0 ? color : shadeOf(color, -0.25), 0.2);
+      }
+    }
+  } else if (racer.hat === 'shell') {
+    for (let i = 0; i < 7; i += 1) {
+      const angle = -Math.PI * 0.16 - (i / 6) * Math.PI * 0.68;
+      const x = Math.cos(angle + Math.PI / 2) * 0.1 - 0.02;
+      const y = Math.cos(angle) * 0.46;
+      const lift = 0.4 + Math.sin(angle) * 0.42;
+      ball(mesh, [x, y, lift], [0.06, 0.15, 0.2], 4, fine ? 8 : 5, () => (i % 2 === 0 ? color : shadeOf(color, 0.3)), 0.2);
+    }
+    ball(mesh, [0, 0, 0.38], [0.16, 0.16, 0.08], 4, around, () => shadeOf(color, -0.35));
   } else {
     // A shark's fin, swept back.
     const fin = (scale, right) => [[0.24, right, 0.3], [-0.06 - 0.12 * scale, right, 0.84], [-0.26, right, 0.8], [-0.2, right, 0.5], [-0.4, right, 0.14]];

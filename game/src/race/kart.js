@@ -1,7 +1,8 @@
 // One kart's driving: throttle, steering, the drift and its mini-turbo, boosts, the single spin a hit
 // costs, small jumps, and the tide bubble that brings it back from the sea. Same rules for everyone.
-import { BOOST, DRIFT, DRIVE, SPIN, SURFACE } from '../config.js';
+import { BOOST, DRAFT, DRIFT, DRIVE, SPIN, SURFACE } from '../config.js';
 import { clamp, lerp, wrapAngle } from '../random.js';
+import { TIDE } from '../track/course.js';
 
 const RESCUE_TIME = 1.5;
 
@@ -13,6 +14,7 @@ export function createKart(racer, index, isPlayer) {
     course: 0, yaw: 0, speed: 0, steer: 0, pushX: 0, pushY: 0,
     drift: 0, driftCharge: 0, driftAngle: 0, hop: 0, driftHeld: false,
     boostTime: 0, boostScale: 1, spinTime: 0, safeTime: 0, shieldTime: 0, soakTime: 0, rescueTime: 0, strayTime: 0,
+    gliderTime: 0, magnetTime: 0, inkTime: 0, rivalTime: 0, rival: null, drafting: false, draftTime: 0,
     item: '', charges: 0, rouletteTime: 0,
     place: { index: 0, s: 0, lateral: 0, half: 7, deck: false, z: 0 }, surface: 'road', onTrail: false,
     lap: 0, distance: 0, rank: index + 1, finished: false, finishTime: 0, lapStart: 0, lapTimes: [],
@@ -55,6 +57,7 @@ export function spinOnce(kart, emit) {
   kart.spinTime = SPIN.time;
   kart.safeTime = SPIN.time + SPIN.safeAfter;
   kart.boostTime = 0;
+  kart.gliderTime = 0;
   endDrift(kart);
   emit('spin', kart);
   return true;
@@ -81,7 +84,7 @@ function updateDrift(kart, input, dt, emit) {
   if (input.drift && kart.speed > DRIFT.minSpeed * 0.75) {
     const before = driftLevel(kart);
     const into = input.steer * kart.drift;
-    kart.driftCharge += dt * (1 + 0.45 * Math.max(0, into));
+    kart.driftCharge += dt * (1 + 0.45 * Math.max(0, into)) * (kart.magnetTime > 0 ? 1.7 : 1);
     if (driftLevel(kart) > before) emit('driftLevel', kart, driftLevel(kart));
     return;
   }
@@ -96,9 +99,13 @@ function updateDrift(kart, input, dt, emit) {
 function updateSpeed(kart, input, dt) {
   const ground = SURFACE[kart.surface];
   const boosting = kart.boostTime > 0;
-  // A boost carries a kart over sand and grass: that is what makes the short cuts pay.
-  const grip = boosting ? Math.max(ground.factor, 0.94) : ground.factor;
+  // A boost carries a kart over sand and grass: that is what makes the short cuts pay. The Manta
+  // Glider skims over anything, and a slipstream tucks in for a little extra top speed.
+  const grip = kart.gliderTime > 0 ? 1 : boosting ? Math.max(ground.factor, 0.94) : ground.factor;
   let top = DRIVE.topSpeed * kart.racer.speed * grip * (boosting ? kart.boostScale : 1) * (kart.pace ?? 1);
+  if (kart.drafting && !boosting && kart.speed > DRIVE.topSpeed * 0.75) top *= DRAFT.bonus;
+  if (kart.magnetTime > 0) top *= BOOST.magnet;
+  if (kart.inkTime > 0) top *= 0.7;
   if (kart.drift !== 0 && !boosting) top *= 0.965;
   if (kart.soakTime > 0) top *= 0.62;
   if (kart.airborne) return;
@@ -175,7 +182,9 @@ function updateBody(kart, input, dt) {
 }
 
 function runClocks(kart, dt) {
-  for (const clock of ['boostTime', 'spinTime', 'safeTime', 'shieldTime', 'soakTime']) if (kart[clock] > 0) kart[clock] = Math.max(0, kart[clock] - dt);
+  for (const clock of ['boostTime', 'spinTime', 'safeTime', 'shieldTime', 'soakTime', 'gliderTime', 'magnetTime', 'inkTime', 'rivalTime']) {
+    if (kart[clock] > 0) kart[clock] = Math.max(0, kart[clock] - dt);
+  }
 }
 
 /** The tide bubble: lift the kart, carry it to the centre line, set it down rolling. */
@@ -270,7 +279,7 @@ export function driveKart(kart, input, course, dt, emit) {
 
   updatePlace(kart, course);
   hitRails(kart, course, emit);
-  kart.surface = kart.onTrail ? 'trail' : course.surfaceAt(kart.x, kart.y, kart.place);
+  kart.surface = kart.onTrail ? (course.tide === TIDE.MID ? 'sandbar' : 'trail') : course.surfaceAt(kart.x, kart.y, kart.place);
   updateHeight(kart, dt, emit);
   updateBody(kart, input, dt);
 

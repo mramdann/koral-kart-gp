@@ -1,6 +1,7 @@
-// The island's flat layers, back to front: turquoise sea with moving light and surf, beach, meadow,
+﻿// The island's flat layers, back to front: turquoise sea with moving light and surf, beach, meadow,
 // the short cut, then the road with its kerbs, lines, start grid, boost pads and tyre marks.
 import { clamp } from '../random.js';
+import { TIDE } from '../track/course.js';
 import { layGroundTexture } from '../art/textures.js';
 
 const MARK_LIMIT = 360;
@@ -145,20 +146,178 @@ export function createGround(course, textures, palette) {
     context.restore();
   }
 
-  function drawShortcut(context, camera) {
-    for (const [half, color] of [[3.9, palette.trail[0]], [3.1, palette.trail[1]]]) {
-      context.beginPath();
-      for (let i = 0; i < cut.length - 1; i += 1) {
+  /** One band following the cut line between the seabed and the shortcut, `half` metres each side. */
+  function cutBand(context, camera, half, color, lift = 0) {
+    context.beginPath();
+    for (let i = 0; i < cut.length - 1; i += 1) {
+      const [ax, ay] = cut[i];
+      const [bx, by] = cut[i + 1];
+      const length = Math.hypot(bx - ax, by - ay) || 1;
+      const rx = ((by - ay) / length) * half;
+      const ry = (-(bx - ax) / length) * half;
+      camera.addQuad(context, ax - rx, ay - ry, lift, ax + rx, ay + ry, lift, bx + rx, by + ry, lift, bx - rx, by - ry, lift);
+    }
+    context.fillStyle = color;
+    context.fill();
+  }
+
+  /** A soft disc at a world point, used for foam, rings and drifting reef light. */
+  function glowDot(context, camera, x, y, z, radius, color) {
+    if (!camera.project(x, y, z)) return;
+    const size = camera.scaleAt(camera.spot.depth) * radius;
+    if (size < 0.4) return;
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(camera.spot.x, camera.spot.y, size, size * Math.max(0.32, camera.z / Math.max(6, camera.spot.depth + camera.z)), 0, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  /** A hull or a buoy sitting on the water, drawn as a little pointed post. */
+  function marker(context, camera, x, y, color) {
+    if (!camera.project(x, y, 0.2)) return;
+    const { x: sx, y: sy, depth } = camera.spot;
+    const tall = camera.scaleAt(depth) * 1.5;
+    if (tall < 1.5) return;
+    context.fillStyle = 'rgba(10,24,48,0.35)';
+    context.beginPath();
+    context.ellipse(sx, sy, tall * 0.9, tall * 0.3, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#ffffff';
+    context.beginPath();
+    context.moveTo(sx - tall * 0.42, sy - tall * 0.1);
+    context.lineTo(sx, sy - tall * 0.95);
+    context.lineTo(sx + tall * 0.42, sy - tall * 0.1);
+    context.closePath();
+    context.fill();
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(sx - tall * 0.42, sy - tall * 0.1);
+    context.lineTo(sx, sy - tall * 0.55);
+    context.lineTo(sx + tall * 0.42, sy - tall * 0.1);
+    context.closePath();
+    context.fill();
+  }
+
+  /**
+   * The reef cut changes with the tide: flooded with rolling foam at high tide, a wet sandbar at mid
+   * tide, and a glowing bioluminescent trail with boost rings and manta light at low tide.
+   */
+  function drawShortcut(context, camera, time) {
+    const tide = course.tide;
+    if (tide === TIDE.HIGH) {
+      cutBand(context, camera, 4.3, palette.sea[3]);
+      cutBand(context, camera, 4.0 + 0.22 * Math.sin(time * 1.3), palette.sea[1]);
+      cutBand(context, camera, 3.2 + 0.38 * Math.sin(time * 1.9 + 1.1), palette.surf[1]);
+      cutBand(context, camera, 2.1 + 0.5 * Math.sin(time * 2.3 + 2.2), palette.surf[0]);
+      for (let i = 2; i < cut.length - 2; i += 2) {
+        const [x, y] = cut[i];
+        glowDot(context, camera, x + Math.sin(i * 1.7 + time * 1.6) * 1.3, y + Math.cos(i * 1.1 + time * 1.2) * 1.0, 0.08, 0.42 + 0.22 * Math.sin(i * 2.1 + time * 3), 'rgba(255,255,255,0.72)');
+      }
+      marker(context, camera, cut[3][0], cut[3][1], '#ff5a45');
+      marker(context, camera, cut[cut.length - 4][0], cut[cut.length - 4][1], '#ff5a45');
+      return;
+    }
+    if (tide === TIDE.MID) {
+      cutBand(context, camera, 4.1, palette.wetSand);
+      cutBand(context, camera, 3.4, palette.sand[2]);
+      cutBand(context, camera, 2.5, palette.sand[1]);
+      for (let i = 1; i < cut.length - 2; i += 2) {
         const [ax, ay] = cut[i];
         const [bx, by] = cut[i + 1];
-        const length = Math.hypot(bx - ax, by - ay);
-        const rx = ((by - ay) / length) * half;
-        const ry = (-(bx - ax) / length) * half;
-        camera.addQuad(context, ax - rx, ay - ry, 0, ax + rx, ay + ry, 0, bx + rx, by + ry, 0, bx - rx, by - ry, 0);
+        const length = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = (-(by - ay) / length) * 0.16;
+        const ny = ((bx - ax) / length) * 0.16;
+        camera.addQuad(context, ax - nx - (by - ay) / length * 0.9, ay - ny + (bx - ax) / length * 0.9, 0.02,
+          ax + nx - (by - ay) / length * 0.9, ay + ny + (bx - ax) / length * 0.9, 0.02,
+          bx + nx + (by - ay) / length * 0.9, by + ny - (bx - ax) / length * 0.9, 0.02,
+          bx - nx + (by - ay) / length * 0.9, by - ny - (bx - ax) / length * 0.9, 0.02);
       }
-      context.fillStyle = color;
+      context.fillStyle = fade(context, camera, 'rgba(255,255,255,0.34)', ['rgba(120,96,60,0.3)', 'rgba(90,70,40,0.22)']);
+      context.fill();
+      for (let i = 2; i < cut.length - 2; i += 3) {
+        const [x, y] = cut[i];
+        glowDot(context, camera, x + Math.sin(i * 1.3) * 1.1, y + Math.cos(i * 0.9) * 0.9, 0.05, 0.3, 'rgba(255,255,255,0.5)');
+      }
+      marker(context, camera, cut[3][0], cut[3][1], '#ffd23c');
+      return;
+    }
+    // Low tide: the reef wakes up in cyan light.
+    cutBand(context, camera, 4.5, 'rgba(0,190,210,0.22)');
+    cutBand(context, camera, 3.95, '#083e5c');
+    cutBand(context, camera, 3.35, '#0a7fa0');
+    cutBand(context, camera, 2.45, '#10b8c4');
+    cutBand(context, camera, 1.55 + 0.16 * Math.sin(time * 2.4), '#3cf0d8');
+    cutBand(context, camera, 0.72 + 0.1 * Math.sin(time * 3.1 + 0.8), '#d8fff4');
+    // Boost rings arching over the trail, pulsing in sequence.
+    const length = cut.length;
+    for (const [share, hue, tilt] of [[0.2, '#4cf6e6', 0.18], [0.4, '#7ef8ff', -0.14], [0.6, '#4cf6e6', 0.16], [0.8, '#7ef8ff', -0.12]]) {
+      const i = Math.round(share * (length - 1));
+      const a = cut[Math.max(0, i - 1)];
+      const b = cut[Math.min(length - 1, i + 1)];
+      const fx = b[0] - a[0];
+      const fy = b[1] - a[1];
+      const fl = Math.hypot(fx, fy) || 1;
+      const px = -fy / fl;
+      const py = fx / fl;
+      const pulse = 0.85 + 0.15 * Math.sin(time * 5 - share * 9);
+      const ring = [];
+      let visible = true;
+      for (let k = 0; k < 18; k += 1) {
+        const angle = (k / 18) * Math.PI * 2;
+        const across = Math.cos(angle) * 2.7 * pulse;
+        const up = 1.55 * pulse + Math.sin(angle) * 1.55 * pulse + 0.5;
+        const wx = cut[i][0] + (px * Math.cos(tilt) - fx / fl * Math.sin(tilt)) * across;
+        const wy = cut[i][1] + (py * Math.cos(tilt) - fy / fl * Math.sin(tilt)) * across;
+        if (!camera.project(wx, wy, up)) visible = false;
+        else ring.push([camera.spot.x, camera.spot.y]);
+      }
+      if (!visible) continue;
+      context.beginPath();
+      ring.forEach(([rx, ry], k) => (k === 0 ? context.moveTo(rx, ry) : context.lineTo(rx, ry)));
+      context.closePath();
+      context.strokeStyle = hue;
+      context.lineJoin = 'round';
+      context.globalAlpha = 0.3;
+      context.lineWidth = 8;
+      context.stroke();
+      context.globalAlpha = 0.92;
+      context.lineWidth = 3.2;
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+    // Manta shapes gliding under the surface and drifting points of reef light.
+    for (let m = 0; m < 2; m += 1) {
+      const along = ((time * 0.11 + m * 0.5) % 1) * (length - 6) + 2;
+      const i = Math.floor(along);
+      const [ax, ay] = cut[i];
+      const [bx, by] = cut[i + 1];
+      const fx = bx - ax;
+      const fy = by - ay;
+      const fl = Math.hypot(fx, fy) || 1;
+      const side = m === 0 ? 1.6 : -1.7;
+      const cx = ax + (-fy / fl) * side;
+      const cy = ay + (fx / fl) * side;
+      const span = 1.7 + 0.2 * Math.sin(time * 3 + m * 2);
+      for (const wing of [-1, 1]) {
+        camera.addQuad(context, cx + (fx / fl) * 0.9, cy + (fy / fl) * 0.9, 0.12,
+          cx - (fx / fl) * 0.9, cy - (fy / fl) * 0.9, 0.12,
+          cx - (fx / fl) * 0.2 + (-fy / fl) * wing * span, cy - (fy / fl) * 0.2 + (fx / fl) * wing * span, 0.12,
+          cx + (fx / fl) * 0.35 + (-fy / fl) * wing * span * 0.8, cy + (fy / fl) * 0.35 + (fx / fl) * wing * span * 0.8, 0.12);
+      }
+      context.fillStyle = 'rgba(150,255,246,0.72)';
       context.fill();
     }
+    for (let i = 1; i < length - 1; i += 1) {
+      const shimmer = Math.sin(time * 4 + i * 1.9);
+      if (shimmer < 0.1) continue;
+      const [x, y] = cut[i];
+      const across = Math.sin(i * 2.3) * 2.4;
+      const a = cut[Math.max(0, i - 1)];
+      const b = cut[Math.min(length - 1, i + 1)];
+      const fl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      glowDot(context, camera, x + (-(b[1] - a[1]) / fl) * across, y + ((b[0] - a[0]) / fl) * across, 0.2 + 0.5 * shimmer, 0.18 + 0.2 * shimmer, `rgba(190,255,246,${0.35 + 0.55 * shimmer})`);
+    }
+    marker(context, camera, cut[2][0], cut[2][1], '#38f5d2');
   }
 
   const bends = samples.map((_, i) => {
@@ -191,7 +350,7 @@ export function createGround(course, textures, palette) {
     strip(context, camera, palette.centre, () => [-0.14, 0.14], (i) => i % 5 < 2 && i > 3);
   }
 
-  /** The chequered line and six numbered boxes behind it. */
+  /** The chequered line and twelve numbered boxes behind it. */
   function drawStartGrid(context, camera) {
     const line = samples[0];
     const cell = (line.half * 2) / 16;
@@ -237,10 +396,20 @@ export function createGround(course, textures, palette) {
       context.fill();
     };
     const pulse = 0.5 + 0.5 * Math.sin(time * 6);
-    plate(pad.half + 0.75, pad.length / 2 + 0.7, `rgba(255,214,60,${0.2 + pulse * 0.14})`);
-    plate(pad.half + 0.35, pad.length / 2 + 0.3, `rgba(255,236,130,${0.42 + pulse * 0.2})`);
-    plate(pad.half, pad.length / 2, '#ff5a1f');
-    plate(pad.half - 0.22, pad.length / 2 - 0.22, '#ff8c1a');
+    // The reef shortcut pad is a glowing cyan pad that only powers up once the low tide opens the cut.
+    const reefPad = pad.tide !== undefined;
+    if (reefPad) {
+      if (course.tide !== TIDE.LOW) return;
+      plate(pad.half + 0.85, pad.length / 2 + 0.8, `rgba(80,255,225,${0.2 + pulse * 0.16})`);
+      plate(pad.half + 0.4, pad.length / 2 + 0.35, `rgba(150,255,240,${0.42 + pulse * 0.22})`);
+      plate(pad.half, pad.length / 2, '#0a8fa8');
+      plate(pad.half - 0.22, pad.length / 2 - 0.22, '#16d6d0');
+    } else {
+      plate(pad.half + 0.75, pad.length / 2 + 0.7, `rgba(255,214,60,${0.2 + pulse * 0.14})`);
+      plate(pad.half + 0.35, pad.length / 2 + 0.3, `rgba(255,236,130,${0.42 + pulse * 0.2})`);
+      plate(pad.half, pad.length / 2, '#ff5a1f');
+      plate(pad.half - 0.22, pad.length / 2 - 0.22, '#ff8c1a');
+    }
     const run = (time * 2.4) % 1;
     for (let i = -1; i < 4; i += 1) {
       const start = -pad.length / 2 + 0.3 + (i + run) * 1.4;
@@ -249,7 +418,7 @@ export function createGround(course, textures, palette) {
       for (const side of [-1, 1]) {
         camera.addQuad(context, ...corner(start, side * (pad.half - 0.4)), ...corner(start + 0.62, side * (pad.half - 0.4)), ...corner(start + 1.35, 0), ...corner(start + 0.73, 0));
       }
-      context.fillStyle = i % 2 === 0 ? '#fff7c9' : '#ffe14a';
+      context.fillStyle = reefPad ? (i % 2 === 0 ? '#e8fffb' : '#8ff8ea') : (i % 2 === 0 ? '#fff7c9' : '#ffe14a');
       context.fill();
     }
   }
@@ -282,7 +451,7 @@ export function createGround(course, textures, palette) {
     drawSea(context, camera, time);
     drawSurf(context, camera, time);
     drawLand(context, camera);
-    drawShortcut(context, camera);
+    drawShortcut(context, camera, time);
     drawRoad(context, camera);
     drawStartGrid(context, camera);
     for (const pad of course.pads) if (!pad.z) drawPad(context, camera, pad, time);

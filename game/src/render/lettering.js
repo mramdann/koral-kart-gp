@@ -2,7 +2,11 @@
 // glassy cards, and the words the game uses for places and times.
 import { CORAL, FONT_DISPLAY, FONT_TEXT, INK, SUNNY } from '../config.js';
 
-export const PLACE_COLORS = [['#fff3a6', '#ffb400'], ['#ffffff', '#a9bdd2'], ['#ffd9a8', '#e0813a'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2']];
+export const PLACE_COLORS = [
+  ['#fff3a6', '#ffb400'], ['#ffffff', '#a9bdd2'], ['#ffd9a8', '#e0813a'], ['#ffffff', '#8fe3f2'],
+  ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'],
+  ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'], ['#ffffff', '#8fe3f2'],
+];
 
 export const suffixOf = (place) => ['ST', 'ND', 'RD'][place - 1] ?? 'TH';
 

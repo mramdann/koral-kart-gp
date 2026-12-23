@@ -4,9 +4,29 @@ import { clamp, lerp, smoothstep } from '../random.js';
 
 const SPACING = 2;
 const BRIDGE_HEIGHT = 3.6;
-const GRID_ROWS = 3;
+const GRID_ROWS = 6;
 /** Land further than this from the tarmac's edge is out of bounds: the tide bubble brings a kart back. */
 const BOUNDS = 15;
+
+/** The falling reef tide: 0 high (shortcut flooded), 1 mid (wet sandbar), 2 low (bioluminescent reef trail). */
+export const TIDE = { HIGH: 0, MID: 1, LOW: 2 };
+export const tideForLap = (lap) => (lap <= 1 ? TIDE.HIGH : lap === 2 ? TIDE.MID : TIDE.LOW);
+
+/** The same plan raced the other way round: reflect east to west and flip every sided offset. */
+export function mirrorPlan(plan) {
+  const flip = (points) => points.map(([x, y]) => [-x, y]);
+  return {
+    ...plan,
+    mirrored: true,
+    circuit: flip(plan.circuit),
+    coast: flip(plan.coast),
+    meadow: flip(plan.meadow),
+    shortcut: { ...plan.shortcut, points: flip(plan.shortcut.points) },
+    pads: plan.pads.map((pad) => ({ ...pad, side: -(pad.side ?? 0) })),
+    crates: plan.crates.map((row) => ({ ...row, sides: row.sides.map((side) => -side) })),
+    landmarks: plan.landmarks.map((mark) => ({ ...mark, x: -mark.x })),
+  };
+}
 
 /** Points along a closed or open Catmull-Rom curve through `points`. */
 export function sampleCurve(points, closed, perSpan) {
@@ -196,8 +216,8 @@ export function createCourse(plan) {
   const cutY = cut.points.map(([, y]) => y);
   const cutBox = [Math.min(...cutX) - 5, Math.max(...cutX) + 5, Math.min(...cutY) - 5, Math.max(...cutY) + 5];
 
-  /** How far through the short cut a point is (0 to 1), or -1 when it is not on the trail. */
-  function shortcutProgress(x, y) {
+  /** How far through the short cut a point is (0 to 1) on the seabed, whatever the tide is doing. */
+  function onShortcut(x, y) {
     if (x < cutBox[0] || x > cutBox[1] || y < cutBox[2] || y > cutBox[3]) return -1;
     let best = -1;
     let bestDistance = (shortcut.half + 0.8) ** 2;
@@ -209,6 +229,11 @@ export function createCourse(plan) {
       }
     }
     return best < 0 ? -1 : best / (cut.points.length - 1);
+  }
+
+  /** How far through the short cut a point is (0 to 1), or -1 when the tide keeps it shut. */
+  function shortcutProgress(x, y) {
+    return course.tide === TIDE.HIGH ? -1 : onShortcut(x, y);
   }
 
   function shortcutPoint(share) {
@@ -224,14 +249,18 @@ export function createCourse(plan) {
     const off = Math.abs(place.lateral) - place.half;
     if (place.deck) return 'deck';
     if (off <= 0.9) return 'road';
-    if (shortcutProgress(x, y) >= 0) return 'trail';
+    const seabed = onShortcut(x, y);
+    if (seabed >= 0) {
+      if (course.tide === TIDE.HIGH) return 'water';
+      return course.tide === TIDE.LOW ? 'trail' : 'sandbar';
+    }
     if (!insideRing(coast, x, y)) return 'water';
     return insideRing(meadow, x, y) ? 'grass' : 'sand';
   }
 
   /** True where the island is off limits: too deep in the interior to be racing. */
   function outOfBounds(x, y, place) {
-    return Math.abs(place.lateral) - place.half > BOUNDS && shortcutProgress(x, y) < 0;
+    return Math.abs(place.lateral) - place.half > BOUNDS && onShortcut(x, y) < 0;
   }
 
   const zoneAt = (s) => {
@@ -240,7 +269,7 @@ export function createCourse(plan) {
     return name;
   };
 
-  /** Six staggered grid boxes behind the line, two abreast; place 0 is pole. */
+  /** Twelve staggered grid boxes behind the line, two abreast; place 0 is pole. */
   const grid = [];
   for (let place = 0; place < GRID_ROWS * 2; place += 1) {
     const s = total - 5.5 - Math.floor(place / 2) * 6.4 - (place % 2) * 2.6;
@@ -250,18 +279,21 @@ export function createCourse(plan) {
 
   const pads = plan.pads.map(({ at, side }) => ({ ...pointAt(at * total, side), s: at * total, lateral: side, half: 1.7, length: 5.6 }));
   const beyondPad = shortcutPoint(0.6);
-  const shortcutPad = { ...shortcutPoint(0.52), half: 1.5, length: 4.6 };
+  const shortcutPad = { ...shortcutPoint(0.52), half: 1.5, length: 4.6, tide: TIDE.LOW };
   shortcutPad.heading = Math.atan2(beyondPad.y - shortcutPad.y, beyondPad.x - shortcutPad.x);
   pads.push(shortcutPad);
   const crates = plan.crates.flatMap(({ at, sides }, row) => sides.map((side) => ({ row, ...pointAt(at * total, side) })));
-  crates.push({ row: plan.crates.length, ...shortcutPoint(0.3), heading: shortcutPad.heading });
+  crates.push({ row: plan.crates.length, ...shortcutPoint(0.3), heading: shortcutPad.heading, tide: TIDE.LOW });
 
   /** Solid scenery karts bounce off: { x, y, radius }. The scenery planner adds to it. */
   const solids = [];
 
-  return {
+  const course = {
     plan, samples, count, gap, length: total, coast, meadow, shortcut, grid, pads, crates, solids,
     bridge: { from: bridgeFrom, to: bridgeTo },
-    nearestIndex, project, pointAt, shortcutProgress, shortcutPoint, surfaceAt, outOfBounds, zoneAt,
+    /** Current tide for this course: 0 high, 1 mid, 2 low. The race sets it each step. */
+    tide: TIDE.HIGH,
+    nearestIndex, project, pointAt, onShortcut, shortcutProgress, shortcutPoint, surfaceAt, outOfBounds, zoneAt,
   };
+  return course;
 }

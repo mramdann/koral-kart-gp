@@ -299,6 +299,64 @@ export function createKartPainter() {
     context.globalAlpha = 1;
   }
 
+  /** Status dressing around a kart: a grudge badge, ink from a Storm Squid, Manta Glider wings. */
+  function drawStatus(context, camera, kart, time) {
+    if (!camera.project(kart.x, kart.y, kart.z + 0.9)) return;
+    const { x, y, depth } = camera.spot;
+    const scale = camera.scaleAt(depth);
+    if (kart.gliderTime > 0) {
+      const flap = 1 + 0.08 * Math.sin(time * 9 + kart.index);
+      context.save();
+      context.globalAlpha = 0.85;
+      for (const side of [-1, 1]) {
+        const wing = context.createLinearGradient(x, y - scale * 0.5, x + side * scale * 2.1, y - scale * 0.1);
+        wing.addColorStop(0, '#2f6bff');
+        wing.addColorStop(1, '#7fe8ff');
+        context.fillStyle = wing;
+        context.beginPath();
+        context.moveTo(x + side * scale * 0.45, y - scale * 0.42);
+        context.quadraticCurveTo(x + side * scale * 1.4, y - scale * 1.25 * flap, x + side * scale * 2.25, y - scale * 0.82 * flap);
+        context.quadraticCurveTo(x + side * scale * 1.55, y - scale * 0.36, x + side * scale * 0.85, y - scale * 0.06);
+        context.closePath();
+        context.fill();
+      }
+      context.restore();
+    }
+    if (kart.inkTime > 0) {
+      context.save();
+      context.globalAlpha = Math.min(0.82, kart.inkTime * 0.5);
+      context.fillStyle = '#2a145e';
+      for (const [dx, dy, r] of [[-0.5, -0.75, 0.6], [0.22, -0.62, 0.68], [0.01, -0.95, 0.52], [-0.15, -0.42, 0.5]]) {
+        context.beginPath();
+        context.ellipse(x + scale * dx, y + scale * dy, scale * r, scale * r * 0.78, dx * 2, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+    if (kart.rivalTime > 0 && !kart.isPlayer) {
+      if (!camera.project(kart.x, kart.y, kart.z + 3.05)) return;
+      const { x: bx, y: by } = camera.spot;
+      const tall = clamp(scale * 0.52, 14, 34);
+      const bob = Math.sin(time * 8 + kart.index) * tall * 0.08;
+      context.save();
+      context.translate(bx, by + bob);
+      const wide = tall * 3.3;
+      context.fillStyle = '#e8241c';
+      context.strokeStyle = '#ffffff';
+      context.lineWidth = Math.max(2, tall * 0.13);
+      context.beginPath();
+      context.roundRect(-wide / 2, -tall, wide, tall * 1.42, tall * 0.42);
+      context.fill();
+      context.stroke();
+      context.fillStyle = '#ffffff';
+      context.font = `italic 900 ${Math.round(tall * 0.94)}px ${FONT_DISPLAY}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('RIVAL!', 0, tall * 0.24);
+      context.restore();
+    }
+  }
+
   function drawKart(context, camera, kart, time) {
     if (!camera.project(kart.x, kart.y, kart.z + 0.5) || camera.spot.depth < 1.6) return;
     const { depth, x } = camera.spot;
@@ -340,6 +398,7 @@ export function createKartPainter() {
     }
     drawFlames(context, camera, kart, origin, sprung, time);
     drawShield(context, camera, kart, time);
+    drawStatus(context, camera, kart, time);
   }
 
   /** An item crate: spinning, bobbing, in a halo that can be read from across a corner. */
@@ -385,5 +444,34 @@ export function createKartPainter() {
     flush(context, clamp(scale * 0.045, 1, 4));
   }
 
-  return { drawKart, drawCrate, drawCoconut };
+  /** Volcano Shell: a blazing coconut-shaped shell that skips along the road ahead of a kart. */
+  function drawShell(context, camera, shell, time) {
+    const height = shell.z + 0.6 + shell.bounce * 1.15;
+    if (!camera.project(shell.x, shell.y, height)) return;
+    const { x, y, depth } = camera.spot;
+    const scale = camera.scaleAt(depth);
+    context.beginPath();
+    camera.addRing(context, Array.from({ length: 14 }, (_, i) => [shell.x + Math.cos(i * 0.4488) * 0.8, shell.y + Math.sin(i * 0.4488) * 0.8]), shell.z + 0.02);
+    context.fillStyle = 'rgba(40,10,10,0.45)';
+    context.fill();
+    const glow = context.createRadialGradient(x, y, scale * 0.2, x, y, scale * 2.1);
+    glow.addColorStop(0, 'rgba(255,210,70,0.95)');
+    glow.addColorStop(0.4, 'rgba(255,90,20,0.7)');
+    glow.addColorStop(1, 'rgba(255,40,10,0)');
+    context.fillStyle = glow;
+    context.fillRect(x - scale * 2.1, y - scale * 2.1, scale * 4.2, scale * 4.2);
+    queueMesh(camera, coconutMesh, [shell.x, shell.y, height], partBasis(turnedBasis(shell.heading, 0, 0), -time * 21, 0), 1.5, 0, [255, 96, 24, 0.62]);
+    flush(context, clamp(scale * 0.05, 1, 4.5));
+    for (let i = 0; i < 5; i += 1) {
+      const angle = time * 9 + i * 1.256;
+      const fx = x + Math.cos(angle) * scale * 0.9;
+      const fy = y - scale * 0.2 + Math.sin(angle) * scale * 0.42;
+      context.fillStyle = i % 2 === 0 ? 'rgba(255,196,60,0.85)' : 'rgba(255,110,30,0.8)';
+      context.beginPath();
+      context.arc(fx, fy, Math.max(1, scale * 0.11), 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  return { drawKart, drawCrate, drawCoconut, drawShell };
 }

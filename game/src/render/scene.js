@@ -92,10 +92,13 @@ export function createScene(course, scenery, effects, palette) {
     for (const thing of race.items.loose) {
       const depth = depthOf(camera, thing.x, thing.y, thing.z);
       if (thing.kind === 'coconut') standOnDeck(depth - 1.2, () => karts.drawCoconut(context, camera, thing, time));
-      else if (thing.heading !== undefined) standOnDeck(depth - 1.4, () => effects.drawWave(context, camera, thing, time));
+      else if (thing.kind === 'shell') standOnDeck(depth - 1.2, () => karts.drawShell(context, camera, thing, time));
+      else if (thing.kind === 'wave' && thing.heading !== undefined) standOnDeck(depth - 1.4, () => effects.drawWave(context, camera, thing, time));
     }
     for (const crate of race.items.crates) {
-      if (crate.active) standOnDeck(depthOf(camera, crate.x, crate.y, crate.z) - (crate.z > 0 ? 1.6 : 0), () => karts.drawCrate(context, camera, crate, time));
+      if (!crate.active) continue;
+      if (crate.tide !== undefined && course.tide !== 2) continue;
+      standOnDeck(depthOf(camera, crate.x, crate.y, crate.z) - (crate.z > 0 ? 1.6 : 0), () => karts.drawCrate(context, camera, crate, time));
     }
     for (const kart of race.karts) standOnDeck(depthOf(camera, kart.x, kart.y, kart.z) - (kart.place.deck ? 2.4 : 0.2), () => karts.drawKart(context, camera, kart, time));
     for (const particle of effects.particles) standOnDeck(depthOf(camera, particle.x, particle.y, particle.z) - (particle.z > 1 ? 2.5 : 0.9), () => effects.drawParticle(context, camera, particle));

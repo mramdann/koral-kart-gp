@@ -745,6 +745,239 @@ function cutSign(name, right) {
   });
 }
 
+// ---- harbour, market, cliffs, waterfall, crater and pines ----
+
+/** A timber pier on posts with a moored dinghy, for Pulau Kabut's foggy harbour. */
+function dock(seed) {
+  return sprite(520, 400, (context) => {
+    const random = seededRandom(seed);
+    // Water shadow under the pier.
+    context.globalAlpha = 0.3;
+    shape(context, '#123048', [[40, 340], [480, 322], [510, 366], [70, 388]]);
+    context.globalAlpha = 1;
+    // Posts dropping into the sea.
+    for (const [x, y, h] of [[70, 300, 96], [160, 324, 80], [256, 338, 70], [352, 338, 74], [448, 326, 88], [500, 300, 88], [110, 208, 62], [390, 210, 62]]) {
+      context.fillStyle = sideLight(context, x - 13, x + 13, '#a8743e', '#74492a', '#3a2318');
+      context.fillRect(x - 12, y, 24, h);
+      ellipse(context, x, y + h - 6, 20, 8, 'rgba(40,140,170,0.45)');
+      ellipse(context, x, y + 2, 17, 6, '#c9985c');
+    }
+    // The deck: two receding plank beds.
+    for (const [topL, topR, botL, botR, count] of [[46, 476, 88, 444, 12], [214, 388, 256, 352, 6]]) {
+      for (let i = 0; i < count; i += 1) {
+        const t = i / count;
+        const u = (i + 1) / count;
+        const ax = topL + (botL - topL) * t;
+        const bx = topR + (botR - topR) * t;
+        const cx = topR + (botR - topR) * u;
+        const dx = topL + (botL - topL) * u;
+        const tone = random.pick(['#c09058', '#a87848', '#d7a668', '#8f6238']);
+        shape(context, tone, [[ax, 176 + t * 166], [bx, 170 + t * 152], [cx, 170 + u * 152], [dx, 176 + u * 166]]);
+        context.strokeStyle = 'rgba(60,34,20,0.45)';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(ax, 176 + t * 166);
+        context.lineTo(bx, 170 + t * 152);
+        context.stroke();
+      }
+      context.strokeStyle = '#e6c084';
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(topL, 172);
+      context.lineTo(botL, 340);
+      context.moveTo(topR, 166);
+      context.lineTo(botR, 336);
+      context.stroke();
+    }
+    // A lamp post and a coil of rope on the pier head.
+    context.fillStyle = '#5a3b26';
+    context.fillRect(446, 56, 12, 118);
+    ellipse(context, 452, 46, 20, 22, '#ffe7a0');
+    ellipse(context, 446, 40, 8, 9, '#ffffff');
+    for (let i = 0; i < 4; i += 1) {
+      context.strokeStyle = i % 2 === 0 ? '#e9cf9a' : '#b88f5a';
+      context.lineWidth = 5;
+      context.beginPath();
+      context.ellipse(128, 188, 26 - i * 4, 11 - i * 2, 0, 0, TAU);
+      context.stroke();
+    }
+  });
+}
+
+/** A striped-roof market stall with fruit crates, for the harbour and the night market. */
+function stall(seed) {
+  const stripes = seed % 2 === 0 ? ['#ff5a45', '#fff4e2'] : ['#1fb6c9', '#fff4e2'];
+  return sprite(420, 380, (context) => {
+    const random = seededRandom(seed);
+    for (const x of [44, 342]) {
+      context.fillStyle = sideLight(context, x, x + 20, '#d0a06a', '#986a3c', '#5a3820');
+      context.fillRect(x, 150, 20, 216);
+    }
+    // Counter and hanging cloth.
+    shape(context, '#7c4e2a', [[28, 286], [392, 286], [392, 366], [28, 366]]);
+    for (let i = 0; i < 7; i += 1) {
+      context.fillStyle = i % 2 === 0 ? stripes[0] : stripes[1];
+      context.fillRect(32 + i * 51, 292, 46, 68);
+    }
+    // Goods on the counter: coconuts, pineapples, lantern fruit.
+    for (let i = 0; i < 9; i += 1) {
+      const x = 56 + i * 37 + (random() - 0.5) * 8;
+      ellipse(context, x, 282, 15, 12, random.pick(['#ffb02e', '#ff5a45', '#7ed957', '#ffd23c', '#e0408a']));
+      ellipse(context, x - 4, 278, 5, 4, 'rgba(255,255,255,0.55)');
+    }
+    // Striped awning.
+    for (let i = 0; i < 9; i += 1) {
+      const x0 = 14 + i * 44;
+      shape(context, i % 2 === 0 ? stripes[0] : stripes[1], [[x0, 76], [x0 + 44, 76], [x0 + 50, 166], [x0 - 6, 166]]);
+      ellipse(context, x0 + 22, 166, 26, 11, i % 2 === 0 ? stripes[0] : stripes[1]);
+    }
+    shape(context, '#a83a2a', [[14, 76], [186, 8], [280, 8], [406, 76]]);
+    shape(context, 'rgba(255,255,255,0.3)', [[14, 76], [186, 8], [236, 8], [96, 76]]);
+    // A little sign over the awning.
+    shape(context, '#14324e', [[142, 26], [290, 26], [290, 66], [142, 66]]);
+    context.fillStyle = '#ffe27a';
+    context.font = 'italic 900 28px "Arial Black", Impact, sans-serif';
+    context.textAlign = 'center';
+    context.fillText('PASAR', 216, 58);
+  });
+}
+
+/** A wet cliff face with a waterfall pouring into a foam pool. */
+function waterfall(seed) {
+  return sprite(420, 640, (context) => {
+    const random = seededRandom(seed);
+    const rock = ['#c8d4c4', '#8fa294', '#58695f'];
+    for (let i = 0; i < 12; i += 1) {
+      const x = 60 + random() * 300;
+      const y = 220 + random() * 330;
+      rockLump(context, x, y, 70 + random() * 40, 52 + random() * 30, rock);
+    }
+    // Mossy top and hanging vines.
+    for (let i = 0; i < 20; i += 1) {
+      const x = 36 + random() * 348;
+      ellipse(context, x, 220 + (random() - 0.5) * 26, 46, 22, random.pick(['#4fae5a', '#6ec86a', '#2f8a4a']));
+    }
+    // Falling water: three layered ribbons with streaking highlight.
+    for (const [x, width, color] of [[150, 104, 'rgba(120,214,232,0.85)'], [172, 72, 'rgba(210,246,255,0.9)'], [196, 32, 'rgba(255,255,255,0.9)']]) {
+      const pour = context.createLinearGradient(0, 120, 0, 590);
+      pour.addColorStop(0, color);
+      pour.addColorStop(0.7, color);
+      pour.addColorStop(1, 'rgba(255,255,255,0.95)');
+      context.fillStyle = pour;
+      context.beginPath();
+      context.moveTo(x, 120);
+      context.quadraticCurveTo(x - 18, 350, x - 28, 594);
+      context.lineTo(x + width + 28, 594);
+      context.quadraticCurveTo(x + width + 12, 350, x + width, 120);
+      context.closePath();
+      context.fill();
+    }
+    for (let i = 0; i < 34; i += 1) {
+      const x = 140 + random() * 150;
+      const y = 140 + random() * 430;
+      context.strokeStyle = 'rgba(255,255,255,0.65)';
+      context.lineWidth = 2 + random() * 3;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x - 4, y + 26 + random() * 30);
+      context.stroke();
+    }
+    // Foam pool at the foot.
+    for (let i = 0; i < 26; i += 1) {
+      ellipse(context, 70 + random() * 280, 586 + random() * 30, 26 + random() * 30, 12 + random() * 12, i % 3 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(190,240,248,0.75)');
+    }
+  }, 0.5, 0.99);
+}
+
+/** A tall coral-limestone sea cliff with green ledges. */
+function cliff(seed) {
+  return sprite(520, 520, (context) => {
+    const random = seededRandom(seed);
+    const rock = ['#d2d6cc', '#95a39c', '#5d6b6a'];
+    for (let i = 0; i < 9; i += 1) {
+      const x = 80 + (i / 8) * 360 + (random() - 0.5) * 30;
+      const tall = 200 + Math.sin((i / 8) * Math.PI) * 120 + random() * 40;
+      rockLump(context, x, 490 - tall * 0.35, 84 + random() * 26, tall * 0.62, rock);
+    }
+    for (let i = 0; i < 16; i += 1) {
+      ellipse(context, 60 + random() * 400, 260 + random() * 190, 34 + random() * 26, 13 + random() * 8, random.pick(['#4faa5c', '#7acb6c', '#3a8c54']));
+    }
+    for (let i = 0; i < 10; i += 1) {
+      const x = 80 + random() * 360;
+      const y = 210 + random() * 180;
+      ellipse(context, x, y, 10 + random() * 8, 8 + random() * 6, random.pick(['#ff8a5c', '#ffd23c', '#ff6fa8', '#7fe8ff']));
+    }
+    // Surf breaking at the base.
+    for (let i = 0; i < 14; i += 1) ellipse(context, 40 + random() * 440, 502 + random() * 14, 30 + random() * 24, 10 + random() * 8, 'rgba(240,252,252,0.8)');
+  }, 0.5, 0.99);
+}
+
+/** A smoking volcanic crater cone with a glowing rim. */
+function crater(seed) {
+  return sprite(560, 480, (context) => {
+    const random = seededRandom(seed);
+    shape(context, '#2c2030', [[20, 470], [120, 300], [206, 150], [280, 132], [364, 168], [450, 304], [540, 470]]);
+    shape(context, '#5c3a44', [[96, 470], [180, 300], [248, 176], [284, 232], [332, 220], [396, 330], [452, 470]]);
+    shape(context, '#8a4a40', [[170, 470], [232, 342], [278, 250], [306, 310], [346, 360], [374, 470]]);
+    // Lava crest.
+    const glow = context.createRadialGradient(286, 160, 6, 286, 170, 130);
+    glow.addColorStop(0, 'rgba(255,244,190,0.98)');
+    glow.addColorStop(0.35, 'rgba(255,150,40,0.92)');
+    glow.addColorStop(1, 'rgba(255,70,20,0)');
+    context.fillStyle = glow;
+    context.fillRect(150, 40, 280, 240);
+    for (const [x, y, w, h, tone] of [[272, 160, 36, 170, '#ff9a22'], [304, 190, 26, 150, '#ff6a1f'], [236, 230, 16, 106, '#ffd25a']]) {
+      context.fillStyle = tone;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.bezierCurveTo(x + w + 16, y + h * 0.4, x - 14, y + h * 0.7, x + w, y + h);
+      context.bezierCurveTo(x + w * 0.4, y + h * 0.65, x + w * 0.7, y + h * 0.3, x, y);
+      context.fill();
+    }
+    // Smoke plume.
+    for (let i = 0; i < 16; i += 1) {
+      const y = 130 - i * 9;
+      ellipse(context, 286 + Math.sin(i * 0.8) * 18 + i * 2, y, 30 + i * 3.6, 22 + i * 2.4, `rgba(92,76,104,${0.32 - i * 0.016})`);
+    }
+    for (let i = 0; i < 22; i += 1) ellipse(context, 80 + random() * 400, 430 + random() * 40, 22 + random() * 20, 14 + random() * 10, random.pick(['#3a2a3a', '#52323c', '#6a3a3a']));
+  }, 0.5, 0.985);
+}
+
+/** A wind-bent island pine, dark needles and a twisted trunk. */
+function pine(seed) {
+  return sprite(380, 620, (context) => {
+    const random = seededRandom(seed);
+    const bend = (seed % 3 - 1) * 46;
+    context.strokeStyle = '#5a3a2c';
+    context.lineCap = 'round';
+    for (let i = 0; i < 30; i += 1) {
+      const t = i / 29;
+      const x = 190 + bend * t * t;
+      const y = 606 - t * 420;
+      context.strokeStyle = sideLight(context, x - 18 + t * 8, x + 18 - t * 8, '#a87450', '#6f4a36', '#35221e');
+      context.lineWidth = 38 - t * 24;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + bend * 0.02, y - 16);
+      context.stroke();
+    }
+    const crown = [[190 + bend, 196, 150], [190 + bend - 46, 260, 122], [190 + bend + 52, 270, 126], [190 + bend + 8, 330, 138]];
+    for (const [cx, cy, wide] of crown) {
+      for (let i = 0; i < 34; i += 1) {
+        const angle = -Math.PI * 0.95 + (i / 33) * Math.PI * 0.9 + (random() - 0.5) * 0.12;
+        const length = wide * (0.7 + random() * 0.45);
+        context.strokeStyle = random.pick(['#1f5a42', '#2c7a50', '#164a3c', '#3a8e58']);
+        context.lineWidth = 8;
+        context.beginPath();
+        context.moveTo(cx, cy);
+        context.lineTo(cx + Math.cos(angle) * length, cy + Math.sin(angle) * length * 0.66 + 22);
+        context.stroke();
+      }
+      ellipse(context, cx, cy + 4, 26, 16, '#2a6a4a');
+    }
+  });
+}
+
 /** Things that give their own light, so no wash dims them. */
 function createGlowingSprites(cutName) {
   return {
@@ -778,6 +1011,12 @@ function paintSprites() {
     tuft: [tuft(1), tuft(2)],
     shell: [shell(0), shell(1), shell(2)],
     balloon: [balloon(['#ff5a45', '#fff3dc', '#ffc93c']), balloon(['#17b9c6', '#ffffff']), balloon(['#9a4bf5', '#ffd23c', '#ff6fa8'])],
+    dock: [dock(1), dock(2)],
+    stall: [stall(2), stall(3)],
+    waterfall: [waterfall(5), waterfall(8)],
+    cliff: [cliff(7), cliff(11)],
+    crater: [crater(13)],
+    pine: [pine(1), pine(2), pine(3)],
   };
 }
 

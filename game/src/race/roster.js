@@ -1,5 +1,5 @@
-// The six racers of Pulau Karang: who they are, how their karts look, and how each one drives.
-// speed, pickup and grip are small multipliers round 1, so choosing a racer changes the lap.
+// The twelve racers of the Koral Kart GP: who they are, how their karts look, and how each one
+// drives. speed, pickup and grip are small multipliers round 1, so choosing a racer changes the lap.
 
 export const RACERS = [
   {
@@ -32,4 +32,36 @@ export const RACERS = [
     body: '#f2f5f8', trim: '#22303f', accent: '#ff7a1a', helmet: '#56708a', stripe: '#dfe9f2', suit: '#22303f', topper: '#3f576f',
     speed: 1.03, pickup: 0.96, grip: 0.97, weight: 1.15, boldness: 0.95,
   },
+  {
+    id: 'kabu', name: 'KABU', number: 11, motto: 'Fog-bound lighthouse skipper', hat: 'beacon', shape: 'tug',
+    body: '#38506e', trim: '#ffd166', accent: '#ff8f3f', helmet: '#d9e6f2', stripe: '#ffb347', suit: '#22354f', topper: '#ffc857',
+    speed: 0.99, pickup: 1.04, grip: 1, weight: 1.22, boldness: 0.5,
+  },
+  {
+    id: 'lumi', name: 'LUMI', number: 24, motto: 'Night-market lantern ace', hat: 'lantern', shape: 'dart',
+    body: '#ff7a2f', trim: '#ffe9b0', accent: '#ff3f8e', helmet: '#ffe1a8', stripe: '#ff5a45', suit: '#7c234f', topper: '#ffcf5a',
+    speed: 1, pickup: 1.05, grip: 1.04, weight: 0.86, boldness: 0.7,
+  },
+  {
+    id: 'dara', name: 'DARA', number: 33, motto: 'Volcano daredevil, brakes optional', hat: 'horn', shape: 'dart',
+    body: '#d92b2b', trim: '#1b1d2b', accent: '#ffb02e', helmet: '#2a2333', stripe: '#ff5a1f', suit: '#171927', topper: '#ff8a1f',
+    speed: 1.035, pickup: 0.95, grip: 0.98, weight: 1.05, boldness: 1,
+  },
+  {
+    id: 'batu', name: 'BATU', number: 56, motto: 'Cliff-climbing coral rocker', hat: 'peak', shape: 'tug',
+    body: '#7c8b8f', trim: '#5ef0d0', accent: '#ffd23c', helmet: '#d8e2dc', stripe: '#3fa89a', suit: '#3f4c52', topper: '#8fe3d0',
+    speed: 0.99, pickup: 0.98, grip: 1.06, weight: 1.3, boldness: 0.4,
+  },
+  {
+    id: 'gema', name: 'GEMA', number: 77, motto: 'Crater-summit glider', hat: 'wing', shape: 'comet',
+    body: '#5d6bff', trim: '#f2f4ff', accent: '#ff8fd8', helmet: '#e8e6ff', stripe: '#7a5cff', suit: '#2b2f7a', topper: '#b8c4ff',
+    speed: 1, pickup: 1.08, grip: 1, weight: 0.9, boldness: 0.75,
+  },
+  {
+    id: 'sari', name: 'SARI', number: 8, motto: 'Tide-dancer of the reef', hat: 'shell', shape: 'comet',
+    body: '#19c9c4', trim: '#fff0f6', accent: '#ff6fa8', helmet: '#d8fffb', stripe: '#ff6fa8', suit: '#0e6f7d', topper: '#ffb3d1',
+    speed: 0.995, pickup: 1.03, grip: 1.07, weight: 0.9, boldness: 0.65,
+  },
 ];
+
+export const RACER_BY_ID = new Map(RACERS.map((racer) => [racer.id, racer]));

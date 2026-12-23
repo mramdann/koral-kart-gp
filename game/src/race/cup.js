@@ -1,12 +1,24 @@
-// The Koral Cup: one race on each island, points for every place, and the most points takes the cup.
+// The two Grand Prix cups: three islands each, points for all twelve places, and the most points
+// takes the cup. Lagoon Cup is the bright half of the archipelago; Caldera Cup is the wild one.
 import { ISLANDS } from '../track/islands.js';
 import { RACERS } from './roster.js';
 
-export const CUP_POINTS = [10, 7, 5, 3, 2, 1];
+/** Points for first to twelfth: every finisher scores. */
+export const CUP_POINTS = [16, 13, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
-export function createCup() {
+export const CUPS = [
+  { id: 'lagoon', name: 'Lagoon Cup', islands: [0, 1, 2], mood: 'Koral · Kabut · Lampion' },
+  { id: 'caldera', name: 'Caldera Cup', islands: [3, 4, 5], mood: 'Bara · Batu · Puncak' },
+];
+
+export function createCup(cupIndex = 0) {
+  const pick = CUPS[Math.max(0, Math.min(CUPS.length - 1, cupIndex))];
   const points = new Map(RACERS.map(({ id }) => [id, 0]));
-  const cup = { round: 0, rounds: ISLANDS.length, scored: false, pointsOf, score, nextRound, standings, isOver, lastGain: new Map() };
+  const cup = {
+    index: CUPS.indexOf(pick), id: pick.id, name: pick.name, islands: [...pick.islands],
+    round: 0, rounds: pick.islands.length, scored: false, pointsOf, score, nextRound, standings, isOver, lastGain: new Map(),
+    islandAt: (round) => ISLANDS[pick.islands[round]],
+  };
 
   function pointsOf(racer) {
     return points.get(racer.id);
@@ -17,8 +29,9 @@ export function createCup() {
     if (cup.scored) return;
     cup.scored = true;
     ranking.forEach(({ racer }, place) => {
-      cup.lastGain.set(racer.id, CUP_POINTS[place]);
-      points.set(racer.id, pointsOf(racer) + CUP_POINTS[place]);
+      const gain = CUP_POINTS[place] ?? 0;
+      cup.lastGain.set(racer.id, gain);
+      points.set(racer.id, pointsOf(racer) + gain);
     });
   }
 

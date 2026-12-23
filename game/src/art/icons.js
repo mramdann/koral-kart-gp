@@ -90,6 +90,125 @@ const ITEM_PAINTERS = {
     dot(context, -7, -1, 4, 5.5, '#3a1a10');
     dot(context, 8, -1, 4, 5.5, '#3a1a10');
   },
+  glider(context) {
+    context.fillStyle = '#3f8cff';
+    context.strokeStyle = '#163f8c';
+    context.lineWidth = 8;
+    context.lineJoin = 'round';
+    context.beginPath();
+    context.moveTo(0, -32);
+    context.quadraticCurveTo(34, -12, 58, 6);
+    context.quadraticCurveTo(36, 20, 14, 26);
+    context.quadraticCurveTo(10, 44, 0, 52);
+    context.quadraticCurveTo(-10, 44, -14, 26);
+    context.quadraticCurveTo(-36, 20, -58, 6);
+    context.quadraticCurveTo(-34, -12, 0, -32);
+    context.stroke();
+    context.fill();
+    context.fillStyle = '#7fd6ff';
+    context.beginPath();
+    context.moveTo(0, -20);
+    context.quadraticCurveTo(20, -6, 32, 6);
+    context.quadraticCurveTo(4, 8, 0, 30);
+    context.quadraticCurveTo(-4, 8, -32, 6);
+    context.quadraticCurveTo(-20, -6, 0, -20);
+    context.fill();
+    dot(context, -17, 10, 5, 5, '#ffffff');
+    dot(context, 17, 10, 5, 5, '#ffffff');
+    dot(context, 0, 44, 7, 16, '#3f8cff');
+  },
+  shell(context) {
+    context.fillStyle = '#ff5a1f';
+    context.strokeStyle = '#7c1d0c';
+    context.lineWidth = 8;
+    context.beginPath();
+    context.moveTo(0, -50);
+    context.bezierCurveTo(40, -26, 52, 26, 8, 48);
+    context.bezierCurveTo(-44, 32, -36, -24, 0, -50);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#ffb02e';
+    context.beginPath();
+    context.moveTo(-6, -30);
+    context.bezierCurveTo(20, -8, 24, 26, 2, 40);
+    context.bezierCurveTo(-22, 22, -20, -8, -6, -30);
+    context.fill();
+    context.fillStyle = '#ffe26a';
+    starShape(context, -8, 18, 26, 0.5, 5, 0.5);
+    context.fill();
+    for (const [x, y, r] of [[12, -44, 13], [-2, -54, 10], [24, -30, 9]]) dot(context, x, y, r, r, '#ffe26a');
+  },
+  magnet(context) {
+    context.lineCap = 'round';
+    context.strokeStyle = '#7a0f3a';
+    context.lineWidth = 34;
+    context.beginPath();
+    context.arc(0, -2, 32, Math.PI, 0);
+    context.lineTo(32, 32);
+    context.moveTo(-32, -2);
+    context.lineTo(-32, 32);
+    context.stroke();
+    context.strokeStyle = '#ff3f8e';
+    context.lineWidth = 24;
+    context.beginPath();
+    context.arc(0, -2, 32, Math.PI, 0);
+    context.lineTo(32, 32);
+    context.moveTo(-32, -2);
+    context.lineTo(-32, 32);
+    context.stroke();
+    for (const x of [-32, 32]) {
+      context.fillStyle = '#f2f6ff';
+      context.fillRect(x - 14, 26, 28, 22);
+    }
+    for (const [x, y, r] of [[-48, -34, 8], [48, -34, 8], [0, -46, 9]]) {
+      dot(context, x, y, r, r, '#ffd23c');
+      starShape(context, x, y, r * 1.5, 0.2, 4, 0.36);
+      context.fillStyle = '#ffe98a';
+      context.fill();
+    }
+  },
+  squid(context) {
+    context.fillStyle = '#7a5cff';
+    context.beginPath();
+    context.moveTo(0, -50);
+    context.bezierCurveTo(34, -34, 32, 10, 8, 24);
+    context.bezierCurveTo(-28, 12, -36, -34, 0, -50);
+    context.fill();
+    context.strokeStyle = '#c8b6ff';
+    context.lineWidth = 9;
+    context.lineCap = 'round';
+    for (let i = 0; i < 5; i += 1) {
+      const start = -28 + i * 14;
+      context.beginPath();
+      context.moveTo(start, 20);
+      context.quadraticCurveTo(start + (i - 2) * 7, 40, start - (i - 2) * 6, 58 - Math.abs(i - 2) * 5);
+      context.stroke();
+    }
+    for (const x of [-13, 13]) {
+      dot(context, x, -12, 8, 10, '#ffffff');
+      dot(context, x, -10, 4, 5, '#1a1040');
+    }
+    context.fillStyle = '#39e0ff';
+    for (let i = 0; i < 7; i += 1) dot(context, -32 + i * 11, 44 + (i % 2) * 8, 5, 5, '#39e0ff');
+  },
+  warp(context) {
+    for (const [r, color, width] of [[46, '#0b5a70', 12], [42, '#38f5d2', 8], [26, '#a8fff0', 5]]) {
+      context.strokeStyle = color;
+      context.lineWidth = width;
+      context.beginPath();
+      context.ellipse(0, 4, r, r * 0.72, -0.2, 0, TAU);
+      context.stroke();
+    }
+    context.fillStyle = 'rgba(56,245,210,0.35)';
+    context.beginPath();
+    context.ellipse(0, 4, 36, 25, -0.2, 0, TAU);
+    context.fill();
+    context.fillStyle = '#ffffff';
+    starShape(context, 0, 0, 24, 0.3, 4, 0.34);
+    context.fill();
+    dot(context, -30, -24, 5, 5, '#ffe98a');
+    dot(context, 32, -18, 4, 4, '#ffe98a');
+  },
 };
 
 /** One item, centred on (x, y) and about `size` across. */
@@ -153,6 +272,136 @@ const TOPPER_PAINTERS = {
     context.quadraticCurveTo(-4, -92, 34, -96);
     context.quadraticCurveTo(20, -64, 26, -38);
     context.fill();
+  },
+  beacon(context, color) {
+    context.fillStyle = color;
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.moveTo(side * 8, -60);
+      context.lineTo(side * 58, -84);
+      context.lineTo(side * 58, -56);
+      context.closePath();
+      context.fill();
+    }
+    context.fillStyle = '#ffffff';
+    context.fillRect(-8, -92, 16, 52);
+    context.fillStyle = color;
+    context.fillRect(-11, -74, 22, 12);
+    dot(context, 0, -98, 15, 12, '#fff2a8');
+    dot(context, -3, -101, 5, 4, '#ffffff');
+  },
+  lantern(context, color) {
+    context.fillStyle = '#3a1c34';
+    context.fillRect(-2.5, -66, 5, 22);
+    const skin = context.createRadialGradient(0, -82, 3, 0, -82, 34);
+    skin.addColorStop(0, '#fffbe2');
+    skin.addColorStop(0.55, color);
+    skin.addColorStop(1, '#c2303c');
+    context.fillStyle = skin;
+    context.beginPath();
+    context.ellipse(0, -82, 26, 30, 0, 0, TAU);
+    context.fill();
+    context.strokeStyle = '#8c2030';
+    context.lineWidth = 2.4;
+    context.beginPath();
+    context.ellipse(0, -82, 10, 30, 0, 0, TAU);
+    context.stroke();
+    context.fillStyle = '#3a1c34';
+    context.fillRect(-14, -114, 28, 6);
+    context.fillRect(-14, -56, 28, 6);
+    context.beginPath();
+    context.moveTo(-6, -50);
+    context.lineTo(0, -32);
+    context.lineTo(6, -50);
+    context.fill();
+  },
+  horn(context, color) {
+    for (const side of [-1, 1]) {
+      context.fillStyle = '#2a2030';
+      context.beginPath();
+      context.moveTo(side * 14, -42);
+      context.quadraticCurveTo(side * 38, -66, side * 56, -104);
+      context.quadraticCurveTo(side * 34, -88, side * 30, -74);
+      context.quadraticCurveTo(side * 26, -58, side * 6, -42);
+      context.fill();
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(side * 30, -72);
+      context.quadraticCurveTo(side * 38, -84, side * 56, -104);
+      context.quadraticCurveTo(side * 40, -86, side * 32, -76);
+      context.fill();
+      dot(context, side * 56, -104, 6, 6, '#ffe26a');
+    }
+  },
+  peak(context, color) {
+    context.fillStyle = '#5d6b6a';
+    context.beginPath();
+    context.moveTo(-50, -40);
+    context.lineTo(-10, -100);
+    context.lineTo(10, -74);
+    context.lineTo(28, -112);
+    context.lineTo(52, -40);
+    context.closePath();
+    context.fill();
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(-10, -100);
+    context.lineTo(0, -84);
+    context.lineTo(-12, -82);
+    context.lineTo(-22, -72);
+    context.lineTo(-30, -56);
+    context.lineTo(-14, -64);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(28, -112);
+    context.lineTo(40, -86);
+    context.lineTo(28, -88);
+    context.lineTo(18, -78);
+    context.lineTo(10, -96);
+    context.closePath();
+    context.fill();
+  },
+  wing(context, color) {
+    for (const side of [-1, 1]) {
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(side * 14, -44);
+      context.quadraticCurveTo(side * 44, -96, side * 74, -88);
+      context.quadraticCurveTo(side * 60, -72, side * 62, -62);
+      context.quadraticCurveTo(side * 46, -64, side * 44, -50);
+      context.quadraticCurveTo(side * 30, -56, side * 16, -38);
+      context.closePath();
+      context.fill();
+      context.strokeStyle = 'rgba(255,255,255,0.6)';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(side * 20, -50);
+      context.quadraticCurveTo(side * 44, -80, side * 66, -82);
+      context.stroke();
+    }
+  },
+  shell(context, color) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(0, -38);
+    for (let i = 0; i <= 8; i += 1) {
+      const angle = Math.PI * (1.06 + i * 0.11);
+      const reach = i % 2 === 0 ? 62 : 48;
+      context.lineTo(Math.cos(angle) * reach, -38 + Math.sin(angle) * reach);
+    }
+    context.closePath();
+    context.fill();
+    context.strokeStyle = 'rgba(255,255,255,0.7)';
+    context.lineWidth = 3.5;
+    for (let i = 1; i < 8; i += 2) {
+      const angle = Math.PI * (1.06 + i * 0.11);
+      context.beginPath();
+      context.moveTo(0, -44);
+      context.lineTo(Math.cos(angle) * 50, -38 + Math.sin(angle) * 50);
+      context.stroke();
+    }
+    dot(context, 0, -40, 9, 9, '#ffffff');
   },
 };
 

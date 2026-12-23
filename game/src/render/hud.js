@@ -1,20 +1,21 @@
-// The dashboard during a race: lap counter and clock, running order, item slot, big place number,
-// speed with the drift charge, start lights and the short messages that tell you what just happened.
-import { DRIFT, DRIVE, INK, ITEM_INFO, LAPS, SUNNY } from '../config.js';
+// The dashboard during a race: lap counter and clock, twelve-kart running order, item slot, big place
+// number, speed with the drift charge, start lights and the short messages that tell you what just
+// happened — the falling tide, a grudge, a mini-turbo, a pickup.
+import { DRIFT, DRIVE, INK, ITEM_INFO, ITEM_KEYS, KART_COUNT, LAPS, MODES, SUNNY, TIDE_NOTICES } from '../config.js';
 import { clamp } from '../random.js';
+import { TIDE } from '../track/course.js';
 import { drawHelmet, drawItemIcon } from '../art/icons.js';
 import { driftLevel } from '../race/kart.js';
 import { createMinimap } from './minimap.js';
 import { card, clockText, displayText, drawLogo, label, PLACE_COLORS, suffixOf } from './lettering.js';
 
-const ITEM_KEYS = Object.keys(ITEM_INFO);
+const MODE_BY_ID = new Map(MODES.map((mode) => [mode.id, mode]));
 
 export function createHud(course, palette) {
   const minimap = createMinimap(course, palette);
   const messages = [];
   let zoneName = '';
   let zoneAge = 9;
-  let wasOnTrail = false;
 
   /** Show a line of big type for a moment. The newest takes the stage. */
   function say(text, fill = '#ffffff', life = 1.5) {
@@ -24,23 +25,33 @@ export function createHud(course, palette) {
 
   /** Put the race's own news into words. */
   function react({ type, kart, detail }) {
+    // Grudges are about the player even though the kart named is the rival who now holds one.
+    if (type === 'rival') {
+      say(`RIVAL! ${kart.racer.name} REMEMBERS THAT!`, ['#fff1d0', '#ff4b3e'], 2.1);
+      return;
+    }
     if (!kart.isPlayer) return;
     if (type === 'miniTurbo') say(['MINI TURBO!', 'SUPER TURBO!', 'ULTRA TURBO!'][detail - 1], ['#ffffff', DRIFT.colors[detail - 1]], 1.1);
     else if (type === 'gotItem') say(`${ITEM_INFO[detail].name.toUpperCase()}!`, ['#ffffff', '#ffe27a'], 1.3);
     else if (type === 'overtake') say(`UP TO ${detail}${suffixOf(detail)}!`, ['#ffffff', '#7dffb0'], 1.1);
-    else if (type === 'lap') say(detail === LAPS ? 'FINAL LAP!' : `LAP ${detail}`, ['#fff3a6', '#ff8a2a'], 2);
+    else if (type === 'tide') {
+      if (detail === TIDE.LOW) say(TIDE_NOTICES[detail], ['#ffffff', '#38f5e6'], 2.4);
+      else if (detail === TIDE.MID) say(TIDE_NOTICES[detail], ['#fff3c9', '#ffb02e'], 2.1);
+      else say(TIDE_NOTICES[detail], ['#ffffff', '#7fd0f5'], 1.8);
+    } else if (type === 'lap') say(detail === LAPS ? 'FINAL LAP!' : `LAP ${detail}`, ['#fff3a6', '#ff8a2a'], 2);
     else if (type === 'rocketStart') say('ROCKET START!', ['#fff3a6', '#ff8a2a'], 1.4);
     else if (type === 'spin') say('SPLAT!', ['#ffffff', '#ff7a6a'], 1);
     else if (type === 'shieldBreak') say('BLOCKED!', ['#ffffff', '#ff9ab4'], 1);
+    else if (type === 'useItem' && detail === 'warp') say('REEF WARP!', ['#ffffff', '#38f5e2'], 1.2);
+    else if (type === 'useItem' && detail === 'squid') say('STORM SQUID!', ['#ffffff', '#b49cff'], 1.2);
+    else if (type === 'inked') say('INKED!', ['#ffffff', '#9a7bff'], 1.1);
+    else if (type === 'trail') say(`${course.shortcut.name.toUpperCase()}: LOW TIDE TRAIL!`, ['#ffffff', '#38f5e6'], 1.8);
     else if (type === 'splash' || type === 'stray') say('TIDE BUBBLE TO THE RESCUE', ['#ffffff', '#8fe9ff'], 1.6);
   }
 
   function step(dt, race) {
     for (const message of messages) message.age += dt;
     if (messages.length > 0 && messages[0].age > messages[0].life) messages.length = 0;
-    const { onTrail } = race.player;
-    if (onTrail && !wasOnTrail) say(`${course.shortcut.name.toUpperCase()}: SHORT CUT!`, ['#ffffff', '#ffe14a'], 1.5);
-    wasOnTrail = onTrail;
     const zone = course.zoneAt(race.player.place.s);
     zoneAge += dt;
     if (zone !== zoneName) {
@@ -52,23 +63,33 @@ export function createHud(course, palette) {
   function drawLapCard(context, race) {
     const { player } = race;
     card(context, 22, 20, 236, 122, { radius: 20, fill: 'rgba(10,26,56,0.86)' });
+    if (race.trial) {
+      label(context, 'TRIAL LAP', 42, 58, 19, { fill: '#9fe9f4', weight: 800 });
+      displayText(context, clockText(Math.max(0, race.clock)), 42, 102, 44, { fill: ['#ffffff', SUNNY], outline: 9 });
+      label(context, 'BEST', 42, 128, 14, { fill: '#9fe9f4', weight: 800 });
+      label(context, clockText(race.trialBest), 236, 128, 22, { align: 'right', weight: 900, fill: SUNNY });
+      return;
+    }
     label(context, 'LAP', 42, 62, 24, { fill: '#9fe9f4', weight: 800 });
     displayText(context, String(clamp(player.lap, 1, LAPS)), 98, 80, 66, { fill: ['#ffffff', SUNNY], outline: 10 });
     displayText(context, `/${LAPS}`, 154, 80, 46, { fill: '#ffffff', outline: 8 });
     label(context, clockText(player.finished ? player.finishTime : Math.max(0, race.clock)), 42, 126, 31, { weight: 800 });
     if (race.cup) label(context, `RACE ${race.cup.round + 1}/${race.cup.rounds}`, 242, 124, 16, { fill: SUNNY, weight: 900, align: 'right' });
-    else label(context, 'TIME', 238, 124, 15, { fill: '#9fe9f4', weight: 800, align: 'right' });
+    else label(context, race.mirrored ? 'MIRROR' : 'SINGLE', 238, 124, 15, { fill: '#9fe9f4', weight: 800, align: 'right' });
   }
 
+  /** Twelve rows, compact, so the whole field fits down the left side. */
   function drawStandings(context, race) {
+    if (race.trial) return;
     const top = 154;
+    const step = 30;
     race.ranking.forEach((kart, i) => {
-      const y = top + i * 37;
+      const y = top + i * step;
       const own = kart.isPlayer;
-      card(context, 22, y, own ? 196 : 176, 33, { radius: 11, fill: own ? 'rgba(255,90,69,0.96)' : 'rgba(10,26,56,0.84)', edge: own ? '#ffffff' : 'rgba(255,255,255,0.18)', line: own ? 2.5 : 1.2 });
-      displayText(context, String(i + 1), 44, y + 25, 21, { align: 'center', outline: 4 });
-      drawHelmet(context, kart.racer, 76, y + 19, 12);
-      label(context, own ? `${kart.racer.name} (YOU)` : kart.racer.name, 99, y + 23, 17, { weight: 800, maxWidth: 108 });
+      card(context, 22, y, own ? 204 : 188, 26, { radius: 9, fill: own ? 'rgba(255,90,69,0.96)' : 'rgba(10,26,56,0.84)', edge: own ? '#ffffff' : kart.rivalTime > 0 ? '#ff6a5a' : 'rgba(255,255,255,0.18)', line: own ? 2.4 : 1.1 });
+      displayText(context, String(i + 1), 42, y + 20, 18, { align: 'center', outline: 4 });
+      drawHelmet(context, kart.racer, 64, y + 15, 10);
+      label(context, own ? `${kart.racer.name} (YOU)` : kart.rivalTime > 0 ? `${kart.racer.name} !` : kart.racer.name, 82, y + 19, 14, { weight: 800, maxWidth: 118, fill: own ? '#ffffff' : kart.rivalTime > 0 ? '#ffd0c8' : '#ffffff' });
     });
   }
 
@@ -78,7 +99,7 @@ export function createHud(course, palette) {
     const spinning = player.rouletteTime > 0;
     const item = spinning ? ITEM_KEYS[Math.floor(time * 16) % ITEM_KEYS.length] : player.item;
     context.beginPath();
-    context.arc(x, y, 58, 0, 7);
+    context.arc(x, y, 56, 0, 7);
     context.fillStyle = 'rgba(10,26,56,0.78)';
     context.fill();
     context.lineWidth = 9;
@@ -91,23 +112,32 @@ export function createHud(course, palette) {
       label(context, 'ITEM', x, y + 7, 20, { align: 'center', fill: 'rgba(255,255,255,0.7)', weight: 800 });
       return;
     }
-    drawItemIcon(context, item, x, y, 84);
+    drawItemIcon(context, item, x, y, 80);
     if (spinning) return;
-    if (player.charges > 1) displayText(context, `x${player.charges}`, x + 58, y + 50, 34, { align: 'center', fill: SUNNY, outline: 8 });
-    card(context, x - 92, y + 64, 184, 30, { radius: 15, fill: INK });
-    label(context, ITEM_INFO[item].name.toUpperCase(), x - 12, y + 85, 15, { align: 'center', weight: 800, maxWidth: 140 });
+    if (player.charges > 1) displayText(context, `x${player.charges}`, x + 56, y + 48, 32, { align: 'center', fill: SUNNY, outline: 8 });
+    card(context, x - 94, y + 62, 188, 30, { radius: 15, fill: INK });
+    label(context, ITEM_INFO[item].name.toUpperCase(), x - 12, y + 83, 14, { align: 'center', weight: 800, maxWidth: 142 });
     context.fillStyle = SUNNY;
     context.beginPath();
-    context.roundRect(x + 63, y + 68, 24, 22, 6);
+    context.roundRect(x + 66, y + 66, 24, 22, 6);
     context.fill();
-    label(context, 'E', x + 75, y + 85, 16, { align: 'center', fill: INK, weight: 900 });
+    label(context, 'E', x + 78, y + 83, 16, { align: 'center', fill: INK, weight: 900 });
+    // Active item effects tick down under the slot.
+    const running = [player.shieldTime > 0 ? 'SHIELD' : '', player.gliderTime > 0 ? 'GLIDER' : '', player.magnetTime > 0 ? 'MAGNET' : ''].filter(Boolean);
+    if (running.length > 0) label(context, running.join(' · '), x, y + 110, 14, { align: 'center', weight: 900, fill: '#9fffee' });
+    if (player.inkTime > 0) label(context, 'INKED!', x, y - 66, 17, { align: 'center', weight: 900, fill: '#c8b6ff' });
   }
 
   function drawPlace(context, race, height) {
+    if (race.trial) {
+      displayText(context, 'TT', 26, height - 34, 150, { fill: PLACE_COLORS[0], outline: 22 });
+      label(context, 'TIME TRIAL', 34, height - 92, 24, { weight: 900, fill: '#9fe9f4' });
+      return;
+    }
     const place = race.player.rank;
     displayText(context, String(place), 26, height - 30, 168, { fill: PLACE_COLORS[place - 1], outline: 24 });
     displayText(context, suffixOf(place), 140, height - 92, 58, { fill: PLACE_COLORS[place - 1], outline: 13 });
-    displayText(context, '/ 6', 146, height - 34, 38, { fill: '#ffffff', outline: 10 });
+    displayText(context, `/ ${KART_COUNT}`, 146, height - 34, 38, { fill: '#ffffff', outline: 10 });
   }
 
   /** Speed, and under it the drift charge filling through yellow, blue and purple. */
@@ -138,11 +168,12 @@ export function createHud(course, palette) {
     if (messages.length === 0) return;
     const [message] = messages;
     const pop = message.age < 0.16 ? 1.5 - message.age * 3.1 : 1;
+    const size = message.text.length > 26 ? 32 : 40;
     context.save();
     context.globalAlpha = clamp((message.life - message.age) * 4, 0, 1);
     context.translate(centre, 214);
     context.scale(pop, pop);
-    displayText(context, message.text, 0, 0, 40, { align: 'center', fill: message.fill, outline: 11 });
+    displayText(context, message.text, 0, 0, size, { align: 'center', fill: message.fill, outline: size * 0.27, maxWidth: 760 });
     context.restore();
   }
 
@@ -172,27 +203,29 @@ export function createHud(course, palette) {
     context.globalAlpha = 1;
   }
 
-  /** On the grid: what can come out of a crate. */
+  /** On the grid: the ten crate items, in two rows of five. */
   function drawItemCard(context) {
-    card(context, 22, 386, 196, 118, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
-    label(context, '5 CRATE ITEMS', 120, 407, 15, { align: 'center', weight: 900, fill: SUNNY });
+    card(context, 22, 372, 224, 118, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
+    label(context, '10 CRATE ITEMS', 134, 393, 15, { align: 'center', weight: 900, fill: SUNNY });
     ITEM_KEYS.forEach((item, i) => {
-      const x = i < 3 ? 56 + i * 64 : 88 + (i - 3) * 64;
-      const y = i < 3 ? 435 : 479;
+      const x = 45 + (i % 5) * 44.5;
+      const y = i < 5 ? 422 : 466;
       context.fillStyle = '#fff3d6';
       context.beginPath();
-      context.arc(x, y, 21, 0, 7);
+      context.arc(x, y, 19, 0, 7);
       context.fill();
-      drawItemIcon(context, item, x, y, 36);
+      drawItemIcon(context, item, x, y, 31);
     });
   }
 
-  /** Which island this is, and which race of the cup. */
+  /** Which island this is, and which race of the cup or mode. */
   function drawEventCard(context, race, centre) {
     const { plan } = race.course;
-    card(context, centre - 126, 146, 252, 32, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
-    const event = race.cup ? `RACE ${race.cup.round + 1}/${race.cup.rounds}` : 'SINGLE RACE';
-    label(context, `${event}  ·  ${plan.name.toUpperCase()}`, centre, 168, 17, { align: 'center', weight: 900, maxWidth: 236 });
+    card(context, centre - 170, 146, 340, 32, { radius: 16, fill: 'rgba(10,26,56,0.86)' });
+    let event;
+    if (race.cup) event = `${race.cup.name.toUpperCase()} · RACE ${race.cup.round + 1}/${race.cup.rounds}`;
+    else event = `${MODE_BY_ID.get(race.mode)?.name ?? 'RACE'}${race.mirrored ? ' · MIRROR' : ''}`;
+    label(context, `${event}  ·  ${plan.name.toUpperCase()}`, centre, 168, 16, { align: 'center', weight: 900, maxWidth: 320 });
   }
 
   function drawControls(context, centre, height) {
@@ -221,7 +254,7 @@ export function createHud(course, palette) {
     minimap.draw(context, race, width - minimap.width - 22, height - minimap.height - 22, time);
     if (race.clock < 0) {
       drawLogo(context, width - 138, 108, 33);
-      drawEventCard(context, race, width - 148);
+      drawEventCard(context, race, width - 170);
       drawItemCard(context);
       drawControls(context, centre - 8, height);
     } else {
@@ -233,5 +266,5 @@ export function createHud(course, palette) {
     drawCountdown(context, race, width, height);
   }
 
-  return { draw, react, step, say, reset: () => { messages.length = 0; zoneAge = 9; wasOnTrail = false; zoneName = course.zoneAt(0); } };
+  return { draw, react, step, say, reset: () => { messages.length = 0; zoneAge = 9; zoneName = course.zoneAt(0); } };
 }

@@ -24,7 +24,7 @@ function softPuff(color) {
 export function createEffects(course, seed = 9) {
   const random = seededRandom(seed);
   const particles = [];
-  const puffs = { smoke: softPuff('255,255,255'), sand: softPuff('244,212,146'), grass: softPuff('150,196,92'), spray: softPuff('214,250,255') };
+  const puffs = { smoke: softPuff('255,255,255'), sand: softPuff('244,212,146'), grass: softPuff('150,196,92'), spray: softPuff('214,250,255'), ink: softPuff('86,48,170') };
 
   function add(kind, x, y, z, vx, vy, vz, life, size, color) {
     if (particles.length >= LIMIT) particles.shift();
@@ -46,7 +46,17 @@ export function createEffects(course, seed = 9) {
     const wheels = rearWheels(kart);
     const back = [-Math.cos(kart.course), -Math.sin(kart.course)];
     const sliding = kart.drift !== 0 && !kart.airborne;
-    const soft = kart.surface === 'sand' || kart.surface === 'trail' ? 'sand' : kart.surface === 'grass' ? 'grass' : null;
+    const soft = kart.surface === 'sand' || kart.surface === 'trail' || kart.surface === 'sandbar' ? 'sand' : kart.surface === 'grass' ? 'grass' : null;
+    // Low-tide trail: glowing plankton spores kick up behind the wheels.
+    if (kart.onTrail && Math.abs(kart.speed) > 4 && random() < 0.75) {
+      add('spark', wheels[0][0], wheels[0][1], kart.z + 0.16, back[0] * 3 + wide(2.2), back[1] * 3 + wide(2.2), 1.2 + random() * 2.2, 0.35 + random() * 0.3, 0.09, random() < 0.5 ? '#38f5e6' : '#b8fff4');
+    }
+    if (kart.gliderTime > 0 && random() < 0.6) {
+      add('spark', kart.x, kart.y, kart.z + 0.9, back[0] * 5 + wide(2.6), back[1] * 5 + wide(2.6), wide(1.2), 0.3, 0.09, '#7fe8ff');
+    }
+    if (kart.inkTime > 0 && Math.abs(kart.speed) > 5 && random() < 0.35) {
+      add('puff', kart.x, kart.y, kart.z + 0.5, back[0] * 2 + wide(1.4), back[1] * 2 + wide(1.4), 0.8, 0.5, 0.5, 'ink');
+    }
     if ((sliding || kart.spinTime > 0) && !soft && !kart.place.deck) {
       if (kart.lastWheels) wheels.forEach((wheel, i) => mark(kart.lastWheels[i][0], kart.lastWheels[i][1], wheel[0], wheel[1], time));
       kart.lastWheels = wheels;
@@ -70,9 +80,23 @@ export function createEffects(course, seed = 9) {
   }
 
   /** Turn something the race reported into something to see. */
-  function react({ type, kart, detail }) {
+  function react({ type, kart, detail, other }) {
     const { x, y, z } = kart;
-    if (type === 'crate') {
+    if (type === 'strike') {
+      burst(22, (angle, share) => add('spark', x, y, z + 0.8, Math.cos(angle) * 10 * share, Math.sin(angle) * 10 * share, 3 + share * 6, 0.5, 0.12, random.pick(['#ffd23c', '#ff7a1a', '#ffffff'])));
+      burst(10, (angle, share) => add('puff', x, y, z + 0.6, Math.cos(angle) * 5 * share, Math.sin(angle) * 5 * share, 2 + share * 2, 0.7, 0.6 + share * 0.4, 'smoke'));
+      if (detail && detail.kind === 'oil') burst(14, (angle, share) => add('chip', detail.x, detail.y, detail.z + 0.2, Math.cos(angle) * 5 * share, Math.sin(angle) * 5 * share, 2 + share * 4, 0.7, 0.12, random.pick(['#6a4bd6', '#b9a4ff', '#1a1230'])));
+    } else if (type === 'waveHit') {
+      burst(18, (angle, share) => add('puff', x, y, z + 0.6, Math.cos(angle) * 4 * share, Math.sin(angle) * 4 * share, 2 + share * 3, 0.7, 0.5 + share * 0.3, 'spray'));
+    } else if (type === 'inked') {
+      burst(16, (angle, share) => add('chip', x, y, z + 1.4, Math.cos(angle) * 6 * share, Math.sin(angle) * 6 * share, 2 + share * 4, 0.8, 0.14 + share * 0.08, random.pick(['#5a34c8', '#8f6cff', '#22124a', '#39e0ff'])));
+    } else if (type === 'warp') {
+      burst(28, (angle, share) => add('spark', x, y, z + 0.7, Math.cos(angle) * 9 * share, Math.sin(angle) * 9 * share, 2 + share * 5, 0.55, 0.12, random.pick(['#38f5e2', '#a8fff0', '#ffffff'])));
+    } else if (type === 'rival') {
+      burst(10, (angle, share) => add('star', x, y, z + 2.2, Math.cos(angle) * 5 * share, Math.sin(angle) * 5 * share, 2 + share * 2, 0.7, 0.3, '#ff4b3e'));
+    } else if (type === 'trail') {
+      burst(26, (angle, share) => add('spark', x, y, z + 0.4, Math.cos(angle) * 6 * share, Math.sin(angle) * 6 * share, 2 + share * 4, 0.8, 0.11, random.pick(['#38f5e6', '#b8fff4', '#ffffff'])));
+    } else if (type === 'crate') {
       burst(16, (angle, share) => add('chip', detail.x, detail.y, detail.z + 0.9, Math.cos(angle) * (3 + share * 6) + Math.cos(kart.course) * 9, Math.sin(angle) * (3 + share * 6) + Math.sin(kart.course) * 9, 2 + share * 5, 0.6 + share * 0.4, 0.07 + share * 0.08, random.pick(['#ffa63c', '#f08a2c', '#ffd23c', '#fff6dc'])));
       burst(14, (angle, share) => add('spark', detail.x, detail.y, detail.z + 1, Math.cos(angle) * 9 * share, Math.sin(angle) * 9 * share, 3 + share * 5, 0.4 + share * 0.3, 0.1, '#ffe98a'));
     } else if (type === 'spin') burst(12, (angle) => add('star', x, y, z + 1.4, Math.cos(angle) * 4.5, Math.sin(angle) * 4.5, 3 + random() * 2, 0.9, 0.36, '#ffd23c'));

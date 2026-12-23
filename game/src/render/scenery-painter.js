@@ -7,7 +7,11 @@ import { makeCanvas } from '../art/textures.js';
 import { drawSprite, paintAdvert, paintChevrons, paintGrandstand } from '../art/sprites.js';
 import { SUN_BEARING } from './sky.js';
 
-const REACH = { palm: 300, lamp: 190, sign: 160, lighthouse: 400, hut: 260, boat: 420, coral: 200, fans: 170, parasol: 200, surfboards: 170, bush: 130, tuft: 46, shell: 34 };
+const REACH = {
+  palm: 300, lamp: 190, sign: 160, lighthouse: 400, hut: 260, boat: 420, coral: 200, fans: 170, parasol: 200,
+  surfboards: 170, bush: 130, tuft: 46, shell: 34,
+  dock: 360, stall: 280, waterfall: 560, cliff: 460, crater: 560, pine: 320,
+};
 const SHADOW_X = -Math.cos(SUN_BEARING) * 0.72;
 const SHADOW_Y = -Math.sin(SUN_BEARING) * 0.72;
 
@@ -182,7 +186,9 @@ export function createSceneryPainter(course, scenery, sprites, palette) {
     if (prop.kind === 'fans') lift = Math.max(0, Math.sin(time * 7 + prop.phase)) * 0.16;
     if (prop.kind === 'boat') lift = Math.sin(time * 0.9 + prop.phase) * 0.25;
     if (!camera.project(prop.x, prop.y, lift)) return;
-    const sway = prop.kind === 'palm' ? Math.sin(time * 0.9 + prop.phase) * 0.018 : prop.kind === 'boat' ? Math.sin(time * 0.7 + prop.phase) * 0.04 : 0;
+    const sway = prop.kind === 'palm' ? Math.sin(time * 0.9 + prop.phase) * 0.018
+      : prop.kind === 'boat' ? Math.sin(time * 0.7 + prop.phase) * 0.04
+        : prop.kind === 'pine' ? Math.sin(time * 0.6 + prop.phase) * 0.012 : 0;
     const picture = sprites[prop.kind][prop.variant];
     drawSprite(context, camera, picture, prop.size, prop.flip && prop.kind !== 'hut', sway);
   }
